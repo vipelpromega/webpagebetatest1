@@ -526,7 +526,7 @@ begin
     'ok', true,
     'token', v_sesion ->> 'token',
     'expira', v_sesion ->> 'expira',
-    'perfil', jsonb_build_object('usuario', v_usuario, 'nombre', v_nombre, 'rol', v_rol, 'avatar', nullif(p_avatar, '')));
+    'perfil', jsonb_build_object('id', v_id, 'usuario', v_usuario, 'nombre', v_nombre, 'rol', v_rol, 'avatar', nullif(p_avatar, '')));
 end $$;
 
 -- 3) Iniciar sesión
@@ -578,7 +578,7 @@ begin
     'ok', true,
     'token', v_sesion ->> 'token',
     'expira', v_sesion ->> 'expira',
-    'perfil', jsonb_build_object('usuario', v_user.usuario, 'nombre', v_user.nombre, 'rol', v_user.rol, 'avatar', v_user.avatar));
+    'perfil', jsonb_build_object('id', v_user.id, 'usuario', v_user.usuario, 'nombre', v_user.nombre, 'rol', v_user.rol, 'avatar', v_user.avatar));
 end $$;
 
 -- 4) Datos de la sesión actual
@@ -591,7 +591,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'sesion');
   end if;
   return jsonb_build_object('ok', true,
-    'perfil', jsonb_build_object('usuario', v.usuario, 'nombre', v.nombre, 'rol', v.rol, 'avatar', v.avatar));
+    'perfil', jsonb_build_object('id', v.id, 'usuario', v.usuario, 'nombre', v.nombre, 'rol', v.rol, 'avatar', v.avatar));
 end $$;
 
 -- 5) Cambiar el nombre de visualización
@@ -2342,9 +2342,9 @@ begin
   if not privado.enlace_valido(sp, 'spotify') then return jsonb_build_object('ok', false, 'error', 'enlace_spotify'); end if;
   if not privado.enlace_valido(rb, 'roblox')  then return jsonb_build_object('ok', false, 'error', 'enlace_roblox'); end if;
   update public.usuarios
-     set estado_texto = nullif(t, ''), cumple = d, link_youtube = yt, link_spotify = sp, link_roblox = rb
+     set estado_texto = case when p_estado_texto is null then estado_texto else nullif(t, '') end, cumple = d, link_youtube = yt, link_spotify = sp, link_roblox = rb
    where id = v.id;
-  return jsonb_build_object('ok', true, 'estado_texto', nullif(t, ''), 'cumple', to_char(d, 'YYYY-MM-DD'),
+  return jsonb_build_object('ok', true, 'estado_texto', (select estado_texto from public.usuarios where id = v.id), 'cumple', to_char(d, 'YYYY-MM-DD'),
                             'link_youtube', yt, 'link_spotify', sp, 'link_roblox', rb);
 end $$;
 

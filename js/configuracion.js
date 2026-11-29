@@ -480,7 +480,7 @@
     (function () {
       const T = (x) => (window.I18n ? window.I18n.t(x) : x);
       const $ = (i) => document.getElementById(i);
-      const f = { estado: $("pf-estado"), cumple: $("pf-cumple"), youtube: $("pf-youtube"), spotify: $("pf-spotify"), roblox: $("pf-roblox") };
+      const f = { cumple: $("pf-cumple"), youtube: $("pf-youtube"), spotify: $("pf-spotify"), roblox: $("pf-roblox") };
       const pm = $("pf-msg"), bm = $("banner-msg"), prev = $("banner-prev"), vacio = $("banner-vacio"), quitar = $("banner-quitar");
       f.cumple.max = new Date().toISOString().slice(0, 10);
       let pos = [50, 50], tPos = null, mod = null;
@@ -491,12 +491,12 @@
         const pb = Auth.parseBanner(b), m = /^(\d{1,3}) (\d{1,3})$/.exec(p || "");
         pos = m ? [Number(m[1]), Number(m[2])] : [50, 50];
         if (pb && pb.img) { const im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = pb.img; prev.appendChild(im); aplicarPos(); }
-        else if (pb) prev.style.background = pb.fondo;
+        else prev.style.background = pb ? pb.fondo : Auth.colorDe(Auth.usuario());
         const img = !!(pb && pb.img);
         prev.classList.toggle("movible", img); prev.tabIndex = img ? 0 : -1;
         if (img) { prev.setAttribute("role", "group"); prev.setAttribute("aria-label", T("Posición de la imagen del banner")); } else { prev.removeAttribute("role"); prev.removeAttribute("aria-label"); }
         $("banner-pos-ayuda").hidden = !img;
-        vacio.hidden = !!pb; quitar.hidden = !pb;
+        vacio.hidden = true; quitar.hidden = !pb;
       }
       function guardarPos() {
         clearTimeout(tPos);
@@ -547,14 +547,14 @@
       });
       Auth.miPerfilExtra().then((r) => {
         if (!r.ok) return;
-        f.estado.value = r.estado_texto || ""; f.cumple.value = r.cumple || "";
+        f.cumple.value = r.cumple || "";
         f.youtube.value = r.link_youtube || ""; f.spotify.value = r.link_spotify || ""; f.roblox.value = r.link_roblox || "";
         pintarBanner(r.banner, r.banner_pos);
       });
       $("perfil-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const g = $("pf-guardar"); g.disabled = true; pm.classList.remove("ok"); pm.textContent = "";
-        const r = await Auth.guardarPerfil({ estado: f.estado.value, cumple: f.cumple.value, youtube: f.youtube.value, spotify: f.spotify.value, roblox: f.roblox.value });
+        const r = await Auth.guardarPerfil({ cumple: f.cumple.value, youtube: f.youtube.value, spotify: f.spotify.value, roblox: f.roblox.value });
         g.disabled = false;
         if (!r.ok) { pm.textContent = Auth.textoError(r.error); return; }
         f.youtube.value = r.link_youtube || ""; f.spotify.value = r.link_spotify || ""; f.roblox.value = r.link_roblox || "";
@@ -636,9 +636,6 @@
       cargar();
     })();
 
-    document.getElementById("cerrar-sesion").addEventListener("click", () => {
-      Auth.cerrarSesion();
-    });
   } else if (estado === "invitado") {
     document.getElementById("cuenta-sesion").hidden = true;
     bloqueInvitado.hidden = false;

@@ -139,9 +139,19 @@
     return ok;
   }
 
-  // Foto de perfil: la imagen si hay; si no, la primera letra del nombre de usuario.
+  // Color propio de cada cuenta (el que "le toca" al registrarse): fondo de la foto sin imagen y del banner sin imagen.
+  // Sale del identificador de la cuenta, así es siempre el mismo en todas las páginas.
+  var COLORES_CUENTA = ["#0078d4", "#e3008c", "#8764b8", "#10893e", "#d13438", "#ca5010", "#038387", "#5c2e91", "#986f0b", "#498205", "#c239b3", "#0063b1"];
+  function colorDe(p) {
+    var k = String((p && (p.id || p.usuario || p.nombre)) || "").toLowerCase(), h = 5381;
+    if (!k) return COLORES_CUENTA[0];
+    for (var i = 0; i < k.length; i++) h = ((h * 33) ^ k.charCodeAt(i)) >>> 0;
+    return COLORES_CUENTA[h % COLORES_CUENTA.length];
+  }
+  // Foto de perfil: la imagen si hay; si no, la primera letra del nombre de usuario sobre el color de la cuenta.
   function rellenarAvatar(nodo, perfil, grande) {
     while (nodo.firstChild) nodo.removeChild(nodo.firstChild);
+    nodo.style.background = "";
     nodo.className = "avatar" + (grande ? " grande" : "");
     var inicial = String((perfil && perfil.usuario) || "?").charAt(0).toUpperCase() || "?";
     if (perfil && perfil.avatar) {
@@ -151,6 +161,7 @@
       nodo.appendChild(img);
     } else {
       nodo.appendChild(document.createTextNode(inicial));
+      if (perfil && (perfil.id || (perfil.usuario && perfil.usuario !== "?"))) { nodo.style.background = colorDe(perfil); nodo.style.color = "#fff"; }
     }
   }
 
@@ -501,7 +512,7 @@
   }
   function miPerfilExtra() { return conSesion("mi_perfil_extra", {}); }
   function guardarPerfil(o) {
-    return conSesion("guardar_perfil", { p_estado_texto: o.estado || "", p_cumple: o.cumple || "", p_youtube: normalizarEnlace(o.youtube), p_spotify: normalizarEnlace(o.spotify), p_roblox: normalizarEnlace(o.roblox) });
+    return conSesion("guardar_perfil", { p_estado_texto: o.estado == null ? null : o.estado, p_cumple: o.cumple || "", p_youtube: normalizarEnlace(o.youtube), p_spotify: normalizarEnlace(o.spotify), p_roblox: normalizarEnlace(o.roblox) });
   }
   // Banner: se reduce en el navegador (conservando la proporción) antes de enviarlo; la posición se elige después
   function prepararBanner(file) {
@@ -721,6 +732,7 @@
     guardarPerfil: guardarPerfil,
     cambiarBanner: cambiarBanner,
     cambiarBannerColor: cambiarBannerColor,
+    colorDe: colorDe,
     cambiarEstadoTexto: cambiarEstadoTexto,
     cambiarBannerPos: cambiarBannerPos,
     parseBanner: parseBanner,

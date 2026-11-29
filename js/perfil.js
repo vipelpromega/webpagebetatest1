@@ -11,12 +11,12 @@
   function mostrarMsg(txt) { var m = $("perfil-msg"); m.textContent = txt; m.hidden = !txt; }
   function pintarAvatar(a, p) {
     while (a.firstChild) a.removeChild(a.firstChild);
-    a.classList.remove("inicial");
+    a.classList.remove("inicial"); a.style.background = ""; a.style.color = "";
     if (typeof p.avatar === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p.avatar)) {
       var img = document.createElement("img"); img.alt = ""; img.src = p.avatar; img.draggable = false; a.appendChild(img);
     } else {
       a.textContent = (p.nombre || "?").trim().charAt(0).toUpperCase() || "?";
-      a.classList.add("inicial");
+      a.classList.add("inicial"); a.style.background = A.colorDe(p); a.style.color = "#fff";
     }
   }
   var ultimo = "", idPerfil = null, miembro = false, ocupado = false, verLista = false, nombrePerfil = "";
@@ -136,13 +136,13 @@
   }
   function pintarExtras(p) {
     // Banner: imagen, color sólido o degradado (ocupa todo el ancho de la tarjeta)
-    var bn = $("perfil-banner"), clave = (typeof p.banner === "string" ? p.banner : "") + "|" + (p.banner_pos || "");
+    var bn = $("perfil-banner"), clave = (typeof p.banner === "string" ? p.banner : "") + "|" + (p.banner_pos || "") + "|" + (p.id || "");
     if (clave !== bannerActual) {
-      var pb = A.parseBanner(p.banner);
+      var pb = A.parseBanner(p.banner) || { fondo: A.colorDe(p) };
       bn.textContent = ""; bn.style.background = "";
       if (pb && pb.img) { var im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = pb.img; im.style.objectPosition = posCss(p.banner_pos); bn.appendChild(im); }
       else if (pb) bn.style.background = pb.fondo;
-      bn.hidden = !pb; bannerActual = clave;
+      bn.hidden = false; bannerActual = clave;
     }
     // Estado personalizado (burbuja junto a la foto)
     pintarPensamiento(p);

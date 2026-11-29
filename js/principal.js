@@ -130,7 +130,7 @@
         var img = document.createElement("img"); img.alt = ""; img.src = u.avatar; img.draggable = false; a.appendChild(img);
       } else {
         a.textContent = (u.nombre || "?").trim().charAt(0).toUpperCase() || "?";
-        a.classList.add("inicial");
+        a.classList.add("inicial"); a.style.background = window.Auth.colorDe(u); a.style.color = "#fff";
       }
       return a;
     }
