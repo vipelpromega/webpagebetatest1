@@ -75,10 +75,58 @@
     else boton(bm, oro, "Mejor amigo", true, "mejor");
     bm.disabled = !p.mejor && !p.mejor_recibida && !p.mejor_enviada && p.mejor_espera > 0;
     boton(bmr, ic.cerrar, "Rechazar", true, "rechazar_mejor");
+    // Bloquear / reportar
+    var bb = $("perfil-bloquear"), brp = $("perfil-reportar");
+    bb.hidden = !m; brp.hidden = !m;
+    bb.dataset.bloqueado = p.bloqueado ? "1" : "";
+    boton(bb, ic.bloquear, p.bloqueado ? "Desbloquear usuario" : "Bloquear usuario", true);
+    boton(brp, ic.reportar, "Reportar usuario", true);
+    if (p.bloqueado) [b, ba, br, bm, bmr].forEach(function (x) { x.hidden = true; });
+  }
+  var RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
+  var bannerActual = null;
+  var SITIOS = [
+    { k: "link_youtube", n: "YouTube", re: /^https:\/\/([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(\/|$)[^\s<>"']*$/i,
+      i: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg>' },
+    { k: "link_spotify", n: "Spotify", re: /^https:\/\/([a-z0-9-]+\.)?spotify\.com(\/|$)[^\s<>"']*$/i,
+      i: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 9.5c3.4-1 7-.7 10 1"/><path d="M7.6 12.6c2.8-.8 5.6-.5 8 .9"/><path d="M8.3 15.6c2.2-.6 4.2-.4 6.2.6"/></svg>' },
+    { k: "link_roblox", n: "Roblox", re: /^https:\/\/([a-z0-9-]+\.)?roblox\.com(\/|$)[^\s<>"']*$/i,
+      i: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5" transform="rotate(15 12 12)"/><rect x="10.3" y="10.3" width="3.4" height="3.4" transform="rotate(15 12 12)"/></svg>' }
+  ];
+  function pintarExtras(p) {
+    // Banner
+    var src = typeof p.banner === "string" && RE_IMG.test(p.banner) ? p.banner : null;
+    var bn = $("perfil-banner");
+    if (src !== bannerActual) {
+      bn.textContent = "";
+      if (src) { var im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = src; bn.appendChild(im); }
+      bannerActual = src;
+    }
+    bn.hidden = !src;
+    // Estado personalizado
+    var et = $("perfil-estado-texto"); et.textContent = p.estado_texto || ""; et.hidden = !p.estado_texto;
+    // Cumpleaños (día y mes; el año solo lo ve el dueño en Configuración)
+    var cf = $("perfil-cumple-fila");
+    if (p.cumple_dia && p.cumple_mes) {
+      var d = new Date(2000, p.cumple_mes - 1, p.cumple_dia);
+      $("perfil-cumple").textContent = d.toLocaleDateString(window.I18n ? window.I18n.locale() : "es-ES", { day: "numeric", month: "long" });
+      cf.hidden = false;
+    } else cf.hidden = true;
+    // Enlaces (solo https de los sitios permitidos; se abren en otra pestaña sin dar datos al sitio)
+    var caja = $("perfil-enlaces"); caja.textContent = "";
+    SITIOS.forEach(function (s) {
+      var u = p[s.k];
+      if (typeof u !== "string" || !s.re.test(u)) return;
+      var a = document.createElement("a"); a.className = "perfil-enlace"; a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer nofollow";
+      a.setAttribute("data-tooltip", s.n); a.setAttribute("aria-label", s.n + " (" + t("se abre en otra pestaña") + ")");
+      a.innerHTML = s.i; caja.appendChild(a);
+    });
+    caja.hidden = !caja.children.length;
   }
   function pintar(r) {
     var p = r.perfil; idPerfil = p.id; nombrePerfil = p.nombre;
     $("perfil-cab").hidden = false;
+    pintarExtras(p);
     var firma = [p.nombre, p.avatar ? p.avatar.length : 0, p.usuario].join("|");
     if (firma !== ultimo) { pintarAvatar($("perfil-avatar"), p); ultimo = firma; }
     var hn = $("perfil-nombre"); hn.textContent = p.nombre;
@@ -101,7 +149,7 @@
     pintarSeguim(p);
     pintarRoles(p);
     pintarDescripcion(p);
-    mostrarMsg("");
+    mostrarMsg(p.bloqueado ? t("Bloqueaste a este usuario. Puedes desbloquearlo con el botón de abajo.") : "");
   }
 
   // Roles: solo iconos (con tooltip); cada uno lleva a la página «Roles» donde se explican
@@ -186,7 +234,8 @@
     var cerrar = document.createElement("button"); cerrar.type = "button"; cerrar.className = "btn secondary"; cerrar.textContent = t("Cerrar");
     var fila = document.createElement("div"); fila.className = "clave-botones"; fila.appendChild(cerrar);
     var nota = document.createElement("p"); nota.className = "nota"; nota.textContent = t("Si una cuenta tiene varios roles, junto al nombre se muestra el de mayor prioridad (el número más bajo). En su perfil se ven todos.");
-    cont.append(vacio, ul, nota, fila);
+    var nota2 = document.createElement("p"); nota2.className = "nota"; nota2.textContent = t("Las insignias de antigüedad se consiguen solas con el tiempo: al cumplir el siguiente plazo, la insignia mejora y reemplaza a la anterior.");
+    cont.append(vacio, ul, nota, nota2, fila);
     var tj = window.Tarjeta.abrir(t("¿Qué son los roles?"), cont, cerrar);
     cerrar.addEventListener("click", tj.cerrar);
     A.todosRoles().then(function (roles) {
@@ -204,6 +253,7 @@
   function cargar() {
     return A.perfilUsuario(id).then(function (r) {
       if (!r.ok) {
+        $("perfil-banner").hidden = true; bannerActual = null; $("perfil-enlaces").hidden = true; $("perfil-bloquear").hidden = true; $("perfil-reportar").hidden = true;
         $("perfil-cab").hidden = true; $("perfil-extra").hidden = true; $("perfil-editar").hidden = true; $("perfil-seguir").hidden = true; $("perfil-amigo").hidden = true; $("perfil-mejor").hidden = true; $("perfil-rechazar").hidden = true; $("perfil-rechazar-mejor").hidden = true;
         mostrarMsg(r.error === "no_existe" ? t("Este perfil no existe o no está disponible.") : t("No se pudo cargar el perfil."));
         return;
@@ -262,6 +312,43 @@
         if (!r.ok) { err.textContent = t(r.error === "larga" ? "La descripción es demasiado larga (máx. 300 caracteres)." : "No se pudo guardar la descripción."); return; }
         descActual = r.descripcion; editandoDesc = false;
         pintarDescripcion({ yo: true, descripcion: descActual });
+      });
+    });
+    $("perfil-bloquear").addEventListener("click", function () {
+      if (ocupado || !idPerfil) return;
+      var btn = this;
+      function hacer(valor) {
+        ocupado = true;
+        A.bloquear(idPerfil, valor).then(function (r) {
+          ocupado = false;
+          if (!r.ok) { mostrarMsg(A.textoError(r.error)); return; }
+          cargar();
+          if (A.refrescarNotificaciones) A.refrescarNotificaciones();
+        });
+      }
+      if (btn.dataset.bloqueado === "1") { hacer(false); return; }
+      var cont = document.createElement("div");
+      var tx = document.createElement("p"); tx.className = "nota";
+      tx.textContent = t("Si bloqueas a este usuario, dejarán de seguirse y de ser amigos, no podrán enviarse solicitudes y no se verán en las listas ni en los perfiles. Puedes desbloquearlo cuando quieras.");
+      var no = document.createElement("button"); no.type = "button"; no.className = "btn secondary"; no.textContent = t("Cancelar");
+      var si = document.createElement("button"); si.type = "button"; si.className = "btn danger"; si.textContent = t("Bloquear");
+      var fila = document.createElement("div"); fila.className = "clave-botones"; fila.append(no, si);
+      cont.append(tx, fila);
+      var tj = window.Tarjeta.abrir(t("Bloquear a") + " " + nombrePerfil, cont, no);
+      no.addEventListener("click", tj.cerrar);
+      si.addEventListener("click", function () { tj.cerrar(); hacer(true); });
+    });
+    $("perfil-reportar").addEventListener("click", function () {
+      if (!idPerfil) return;
+      var quien = idPerfil;
+      window.Tarjeta.formulario({
+        titulo: t("Reportar a") + " " + nombrePerfil,
+        descripcion: "Cuéntale a los administradores qué pasó. Revisarán tu reporte; la otra persona no sabrá que fuiste tú.",
+        campos: [{ id: "reporte", etiqueta: "Motivo:", tipo: "textarea", max: 600, placeholder: "Describe el problema" }],
+        boton: "Enviar reporte",
+        enviar: function (v) { return A.reportarUsuario(quien, v.reporte); },
+        errorTexto: A.textoError,
+        alOk: function () { A.toast({ icono: A.iconos.ok, tipo: "aviso", ms: 4000, texto: t("Reporte enviado. Gracias por avisar.") }); }
       });
     });
     ["perfil-amigo", "perfil-rechazar", "perfil-mejor", "perfil-rechazar-mejor"].forEach(function (bid) {

@@ -297,3 +297,13 @@
 .cp-paleta { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .cp-p { aspect-ratio: 1; padding: 0; cursor: pointer; border: 1px solid rgba(128,128,128,.5); border-radius: 6px; }
 .cp-p:hover { transform: scale(1.12); }
+
+/* Perfil (banner, formulario) y bloqueados */
+.banner-edit { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.banner-prev { height: 96px; border-radius: var(--radius-sm); border: 1px dashed var(--border); overflow: hidden; display: grid; place-items: center; background: var(--subtle); }
+.banner-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.banner-vacio { color: var(--muted); font-size: 13px; }
+.banner-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+.perfil-form { display: flex; flex-direction: column; gap: 10px; }
+.perfil-form[hidden] { display: none; }
+.vis-card .nota[hidden], .vis-card .btn[hidden], .setting-control .btn[hidden] { display: none; }

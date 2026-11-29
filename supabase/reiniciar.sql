@@ -2,7 +2,7 @@
 -- Conserva la tabla `admins` (tu autorización del panel).
 -- OJO: también borra la contraseña maestra (hay que volver a fijarla).
 -- Después ejecuta schema.sql para volver a crear todo.
-drop table if exists public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
+drop table if exists public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
                      public.intentos, public.auditoria, public.usuario_roles, public.roles cascade;
 drop schema if exists privado cascade;
 
@@ -67,3 +67,16 @@ drop function if exists public.estados_usuarios(text);
 drop function if exists public.admin_red();
 drop function if exists public.admin_desbloquear(text, text);
 drop function if exists public.admin_consola(text);
+drop function if exists public.guardar_perfil(text, text, text, text, text, text);
+drop function if exists public.cambiar_banner(text, text);
+drop function if exists public.mi_perfil_extra(text);
+drop function if exists public.bloquear(text, uuid, boolean);
+drop function if exists public.mis_bloqueados(text);
+drop function if exists public.reportar_usuario(text, uuid, text);
+drop function if exists public.solicitar_eliminacion(text, text);
+drop function if exists public.mi_solicitud_eliminacion(text);
+drop function if exists public.cancelar_eliminacion(text);
+drop function if exists public.solicitar_recuperacion(text, text);
+drop function if exists public.admin_listar_solicitudes(text, text, int);
+drop function if exists public.admin_cerrar_solicitud(uuid, text);
+drop function if exists public.admin_eliminar_cuenta(uuid, text);

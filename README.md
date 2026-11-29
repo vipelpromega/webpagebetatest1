@@ -125,3 +125,11 @@ Las tarjetas de Visibilidad solo tienen una flecha a un lado, se despliegan con 
 
 ## Prototipo de interfaz
 Animaciones de entrada/salida de tarjetas y cambio de página, selector de color propio (`js/selector-color.js`) y botones largos como iconos con tooltip.
+
+## Perfil ampliado, bloqueos, insignias y solicitudes
+- **Perfil** (Configuración → Cuenta → Perfil): estado personalizado (60 caracteres), cumpleaños (los demás solo ven día y mes), enlaces de YouTube, Spotify y Roblox (solo `https` y del sitio correspondiente; se abren con `noopener noreferrer nofollow`) y banner (se recorta y reduce en el navegador).
+- **Bloquear usuarios** desde su perfil: se quitan seguimientos y amistades, no pueden enviarse solicitudes y dejan de verse en listas y perfiles. La lista para desbloquear está en Configuración → Visibilidad.
+- **Insignias de antigüedad** en la lista de roles (no junto al nombre): 1 día, 1 mes, 3 meses, 6 meses, 1 año, 3 años y 5 años o más. Cada cuenta tiene solo la más alta que cumple; al llegar al siguiente plazo mejora sola.
+- **Reportar usuarios**, **Eliminar cuenta** (tarjeta «Razón») y **Recuperación de cuenta** (en el inicio de sesión, bajo la contraseña) envían una solicitud al panel de administración (sección *Solicitudes*). La recuperación responde igual exista o no la cuenta y admite 3 envíos por hora por IP.
+- **Aviso de inicio de sesión en dispositivo nuevo**: llega como notificación («Fui yo» / «No fui yo»). El primer dispositivo de una cuenta no avisa; actualizar el navegador tampoco cuenta como dispositivo nuevo.
+- Hay que volver a ejecutar `supabase/schema.sql` (es seguro repetirlo).

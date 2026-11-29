@@ -455,8 +455,85 @@
     var s = leerSesion();
     if (!s) return Promise.resolve({ ok: false });
     return rpc("notificaciones", { p_token: s.token }).then(function (r) {
-      return r.ok ? { ok: true, total: Number(r.total) || 0, firma: String(r.firma || ""), items: Array.isArray(r.items) ? r.items : [] } : { ok: false };
+      if (!r.ok) return { ok: false };
+      var items = Array.isArray(r.items) ? r.items.slice() : [];
+      (Array.isArray(r.avisos) ? r.avisos : []).forEach(function (a) {
+        items.push({ id: a.id, tipo: "dispositivo", descripcion: String(a.descripcion || ""), pais: a.pais || "", ip: a.ip || "", creado: a.creado });
+      });
+      items.sort(function (x, y) { return String(y.creado).localeCompare(String(x.creado)); });
+      return { ok: true, total: Number(r.total) || 0, firma: String(r.firma || ""), items: items };
     });
+  }
+
+  /* ---------- Perfil ampliado, bloqueos y solicitudes ---------- */
+  var ERRORES = {
+    estado_largo: "El estado es demasiado largo (máx. 60 caracteres).",
+    cumple: "La fecha de cumpleaños no es válida.",
+    enlace_youtube: "El enlace de YouTube no es válido (debe ser de youtube.com o youtu.be).",
+    enlace_spotify: "El enlace de Spotify no es válido (debe ser de spotify.com).",
+    enlace_roblox: "El enlace de Roblox no es válido (debe ser de roblox.com).",
+    banner_formato: "El banner no es válido o es demasiado grande.",
+    vacio: "Escribe un mensaje.",
+    larga: "El mensaje es demasiado largo (máx. 600 caracteres).",
+    ya_reportado: "Ya reportaste a este usuario; un administrador lo revisará.",
+    demasiadas: "Has enviado demasiadas solicitudes. Inténtalo más tarde.",
+    ya_pendiente: "Ya tienes una solicitud pendiente.",
+    usuario: "Escribe un nombre de usuario válido.",
+    limite: "Llegaste al límite de usuarios bloqueados."
+  };
+  function textoError(c) { return tr_(ERRORES[c] || mensaje({ error: c })); }
+  function conSesion(nombre, args) {
+    var s = leerSesion();
+    if (!s) return Promise.resolve({ ok: false, error: "sesion" });
+    args = args || {}; args.p_token = s.token;
+    return rpc(nombre, args).then(function (r) { return r.ok ? r : { ok: false, error: r.error || "error" }; });
+  }
+  // Los enlaces se escriben con o sin «https://»; el servidor solo acepta https de YouTube / Spotify / Roblox
+  function normalizarEnlace(v) {
+    v = String(v || "").trim();
+    if (!v) return "";
+    if (/^http:\/\//i.test(v)) return "https://" + v.slice(7);
+    if (!/^https:\/\//i.test(v)) return "https://" + v.replace(/^\/+/, "");
+    return v;
+  }
+  function miPerfilExtra() { return conSesion("mi_perfil_extra", {}); }
+  function guardarPerfil(o) {
+    return conSesion("guardar_perfil", { p_estado_texto: o.estado || "", p_cumple: o.cumple || "", p_youtube: normalizarEnlace(o.youtube), p_spotify: normalizarEnlace(o.spotify), p_roblox: normalizarEnlace(o.roblox) });
+  }
+  // Banner: se recorta al centro (4:1) y se reduce en el navegador antes de enviarlo
+  function prepararBanner(file) {
+    return new Promise(function (res, rej) {
+      if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) return rej("imagen_tipo");
+      var fr = new FileReader();
+      fr.onerror = function () { rej("imagen_tipo"); };
+      fr.onload = function () {
+        var img = new Image();
+        img.onerror = function () { rej("imagen_tipo"); };
+        img.onload = function () {
+          var W = 900, H = 225, c = document.createElement("canvas"); c.width = W; c.height = H;
+          var x = c.getContext("2d"), esc = Math.max(W / img.width, H / img.height), w = img.width * esc, h = img.height * esc;
+          x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+          var q = 0.85, d;
+          do { d = c.toDataURL("image/jpeg", q); q -= 0.1; } while (d.length > 150000 && q > 0.2);
+          if (d.length > 150000) rej("banner_formato"); else res(d);
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function cambiarBanner(file) {
+    var preparar = file ? prepararBanner(file) : Promise.resolve(null);
+    return preparar.then(function (d) { return conSesion("cambiar_banner", { p_banner: d }); }, function (c) { return { ok: false, error: c === "imagen_tipo" ? "imagen_tipo" : "banner_formato" }; });
+  }
+  function bloquear(id, valor) { return conSesion("bloquear", { p_id: id, p_valor: !!valor }); }
+  function misBloqueados() { return conSesion("mis_bloqueados", {}); }
+  function reportarUsuario(id, motivo) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo }); }
+  function solicitarEliminacion(razon) { return conSesion("solicitar_eliminacion", { p_razon: razon }); }
+  function miSolicitudEliminacion() { return conSesion("mi_solicitud_eliminacion", {}); }
+  function cancelarEliminacion() { return conSesion("cancelar_eliminacion", {}); }
+  function solicitarRecuperacion(usuario, texto) {
+    return rpc("solicitar_recuperacion", { p_usuario: usuario, p_texto: texto }).then(function (r) { return r.ok ? r : { ok: false, error: r.error || "error" }; });
   }
   // Iconos con el estilo de Windows 11 (Fluent): contorno redondeado y de trazo fino
   var ICONOS = {
@@ -470,7 +547,10 @@
     personaMenos: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="7.5" r="3.5"/><path d="M3 19.5v-.6A3.9 3.9 0 0 1 6.9 15h5.2a3.9 3.9 0 0 1 2.4.8"/><path d="M15 17.5h6"/></svg>',
     reloj: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    cerrar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    cerrar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    dispositivo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    bloquear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>',
+    reportar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>'
   };
   // «Mejor amigo»: dos personas doradas (relleno, como los iconos «llenos» de Windows 11)
   var DOS_PERSONAS_ORO = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="atras"><circle cx="17.2" cy="8.8" r="2.7"/><path d="M16.8 14.3c2.7.1 4.7 1.9 4.7 4.4 0 1-.7 1.8-1.7 1.8h-2.6c.3-.5.4-1 .4-1.6 0-1.8-.8-3.4-2.1-4.4.4-.1.8-.2 1.3-.2z"/></g><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.1c0-2.7 2.2-4.8 4.9-4.8h3.2c2.7 0 4.9 2.1 4.9 4.8 0 .8-.6 1.4-1.4 1.4H3.9c-.8 0-1.4-.6-1.4-1.4z"/></svg>';
@@ -525,6 +605,8 @@
     { id: "fundador", nombre: "Fundador", descripcion: "Creó la página y es su fundador.", prioridad: 1, forma: "dentado", simbolo: "palomita", c1: "#6fd0ff", c2: "#1a5df0" },
     { id: "admin", nombre: "Administrador", descripcion: "Administra la página principal.", prioridad: 2, forma: "dentado", simbolo: "estrella", c1: "#d7a0ff", c2: "#6c2fe6" }
   ];
+  // «Chrome en Android» (viene del servidor en español)
+  function descDispositivo(d) { d = String(d || ""); return window.I18n && window.I18n.get() === "en" ? d.replace(" en ", " on ") : d; }
   function tr_(x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; }
   // Roles que tiene un usuario, ordenados por prioridad (si el servidor aún no manda la lista, se usan las banderas antiguas)
   function rolesDe(u) {
@@ -541,7 +623,7 @@
   }
   // Icono que va al lado del nombre: el del rol de prioridad más baja (o null si no tiene roles)
   function iconoRol(u) {
-    var r = rolesDe(u)[0];
+    var r = rolesDe(u).filter(function (x) { return !x.insignia; })[0];
     return r ? iconoDeRol(r) : null;
   }
   function iconoAdmin() { return iconoDeRol(BASE[1]); }
@@ -614,6 +696,16 @@
     amistad: amistad,
     notificacionesCantidad: notificacionesCantidad,
     notificaciones: notificaciones,
+    textoError: textoError,
+    miPerfilExtra: miPerfilExtra,
+    guardarPerfil: guardarPerfil,
+    cambiarBanner: cambiarBanner,
+    bloquear: bloquear,
+    misBloqueados: misBloqueados,
+    reportarUsuario: reportarUsuario,
+    solicitarEliminacion: solicitarEliminacion,
+    miSolicitudEliminacion: miSolicitudEliminacion,
+    cancelarEliminacion: cancelarEliminacion,
     descartarNotificacion: descartarNotificacion,
     toast: toast,
     refrescarNotificaciones: function () { refrescarNotif(); },
@@ -897,6 +989,20 @@
       form.appendChild(el("h1", { class: "gate-prompt" }, "Iniciar sesión"));
       form.appendChild(lUsuario.grupo);
       form.appendChild(lClave.grupo);
+      form.appendChild(el("div", { class: "gate-recuperar" }, enlace("Recuperación de cuenta", function () {
+        if (!window.Tarjeta) return;
+        window.Tarjeta.formulario({
+          titulo: "Recuperación de cuenta",
+          descripcion: "¿No puedes entrar? Cuéntale a un administrador qué pasó. Revisará tu solicitud y se pondrá en contacto contigo.",
+          campos: [
+            { id: "rec-usuario", etiqueta: "Nombre de usuario:", tipo: "input", max: 20, valor: lUsuario.input.value.trim() },
+            { id: "rec-texto", etiqueta: "Mensaje:", tipo: "textarea", max: 600, placeholder: "Explica cómo podemos confirmar que la cuenta es tuya" }],
+          boton: "Enviar solicitud",
+          enviar: function (v) { return solicitarRecuperacion(v["rec-usuario"], v["rec-texto"]); },
+          errorTexto: textoError,
+          alOk: function () { toast({ icono: ICONOS.ok, tipo: "aviso", ms: 5000, texto: tr_("Solicitud enviada. Un administrador la revisará.") }); }
+        });
+      })));
       form.appendChild(error);
       form.appendChild(boton);
       form.appendChild(enlace("← Volver", function () { mostrar("codigo"); }));
@@ -1046,6 +1152,7 @@
         firma = r.firma; ponerTotal(r.total);
         if (!primera) {
           nuevas.slice(0, 3).forEach(function (it) {
+            if (it.tipo === "dispositivo") { toast({ icono: ICONOS.dispositivo, tipo: "aviso", ms: 5000, texto: tr("Nuevo inicio de sesión") + ": " + descDispositivo(it.descripcion), href: "configuracion.html#cuenta" }); return; }
             toast({ nombre: it.nombre, admin: it.admin, fundador: it.fundador, roles: it.roles, usuario: it.usuario, avatar: it.avatar, texto: tr(textoDe(it)), href: "perfil.html?id=" + encodeURIComponent(it.id), tipo: it.tipo });
           });
           try { window.dispatchEvent(new Event("notif-cambio")); } catch (e) { /* nada */ }
@@ -1076,7 +1183,28 @@
     function fuera(e) { if (panel && !panel.contains(e.target) && !btn.contains(e.target)) cerrar(false); }
     function teclas(e) { if (e.key === "Escape") { e.preventDefault(); cerrar(true); } }
     function vacio(texto) { lista.textContent = ""; lista.appendChild(el("p", { class: "notif-vacio" }, texto)); }
+    // Aviso de inicio de sesión en un dispositivo que la cuenta no había usado
+    function filaDispositivo(it) {
+      var av = el("span", { class: "notif-av notif-disp", "aria-hidden": "true" });
+      av.innerHTML = ICONOS.dispositivo;
+      var txt = el("div", { class: "notif-linea" }, el("strong", {}, tr("Nuevo inicio de sesión")), document.createTextNode(": " + descDispositivo(it.descripcion) + (it.pais ? " (" + it.pais + ")" : "")));
+      var ayuda = el("p", { class: "notif-ayuda" }, tr("Si no fuiste tú, cambia tu contraseña y cierra las demás sesiones."));
+      var botones = el("div", { class: "notif-botones" });
+      var f = el("div", { class: "notif-fila", "data-clave": clave(it) }, av, el("div", { class: "notif-cuerpo" }, txt, ayuda, botones));
+      var ok = el("button", { type: "button", class: "btn notif-acepta" }, tr("Fui yo"));
+      var no = el("button", { type: "button", class: "btn secondary notif-rechaza" }, tr("No fui yo"));
+      botones.appendChild(ok); botones.appendChild(no);
+      function listo() {
+        f.classList.add("sale");
+        setTimeout(function () { f.remove(); if (lista && !lista.querySelector(".notif-fila")) vacio(tr("No tienes notificaciones.")); }, 260);
+        ponerTotal(total - 1); contar();
+      }
+      ok.addEventListener("click", function () { ok.disabled = no.disabled = true; descartarNotificacion(it.id).then(listo); });
+      no.addEventListener("click", function () { ok.disabled = no.disabled = true; descartarNotificacion(it.id).then(function () { location.href = "configuracion.html#cuenta"; }); });
+      return f;
+    }
     function fila(it) {
+      if (it.tipo === "dispositivo") return filaDispositivo(it);
       var tipo = it.tipo;
       var av = el("a", { class: "notif-av", href: "perfil.html?id=" + encodeURIComponent(it.id), "aria-hidden": "true", tabindex: "-1" });
       var a = el("span", {});

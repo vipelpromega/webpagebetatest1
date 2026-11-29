@@ -475,6 +475,112 @@
     });
     cargarSesiones();
 
+
+    // ---------- Perfil: estado personalizado, cumpleaños, enlaces y banner ----------
+    (function () {
+      const T = (x) => (window.I18n ? window.I18n.t(x) : x);
+      const $ = (i) => document.getElementById(i);
+      const f = { estado: $("pf-estado"), cumple: $("pf-cumple"), youtube: $("pf-youtube"), spotify: $("pf-spotify"), roblox: $("pf-roblox") };
+      const pm = $("pf-msg"), bm = $("banner-msg"), prev = $("banner-prev"), vacio = $("banner-vacio"), quitar = $("banner-quitar");
+      f.cumple.max = new Date().toISOString().slice(0, 10);
+      const RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
+      function pintarBanner(b) {
+        prev.querySelectorAll("img").forEach((x) => x.remove());
+        const ok = typeof b === "string" && RE_IMG.test(b);
+        if (ok) { const im = document.createElement("img"); im.alt = ""; im.src = b; prev.appendChild(im); }
+        vacio.hidden = ok; quitar.hidden = !ok;
+      }
+      Auth.miPerfilExtra().then((r) => {
+        if (!r.ok) return;
+        f.estado.value = r.estado_texto || ""; f.cumple.value = r.cumple || "";
+        f.youtube.value = r.link_youtube || ""; f.spotify.value = r.link_spotify || ""; f.roblox.value = r.link_roblox || "";
+        pintarBanner(r.banner);
+      });
+      $("perfil-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const g = $("pf-guardar"); g.disabled = true; pm.classList.remove("ok"); pm.textContent = "";
+        const r = await Auth.guardarPerfil({ estado: f.estado.value, cumple: f.cumple.value, youtube: f.youtube.value, spotify: f.spotify.value, roblox: f.roblox.value });
+        g.disabled = false;
+        if (!r.ok) { pm.textContent = Auth.textoError(r.error); return; }
+        f.youtube.value = r.link_youtube || ""; f.spotify.value = r.link_spotify || ""; f.roblox.value = r.link_roblox || "";
+        pm.classList.add("ok"); pm.textContent = T("Perfil guardado.");
+      });
+      const archivo = $("banner-archivo");
+      $("banner-cambiar").addEventListener("click", () => archivo.click());
+      archivo.addEventListener("change", async () => {
+        const a = archivo.files && archivo.files[0]; if (!a) return;
+        bm.classList.remove("ok"); bm.textContent = "";
+        const r = await Auth.cambiarBanner(a); archivo.value = "";
+        if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
+        pintarBanner(r.banner); bm.classList.add("ok"); bm.textContent = T("Banner actualizado.");
+      });
+      quitar.addEventListener("click", async () => {
+        bm.classList.remove("ok"); bm.textContent = "";
+        const r = await Auth.cambiarBanner(null);
+        if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
+        pintarBanner(null); bm.classList.add("ok"); bm.textContent = T("Banner quitado.");
+      });
+    })();
+
+    // ---------- Eliminar cuenta: solicitud a los administradores ----------
+    (function () {
+      const T = (x) => (window.I18n ? window.I18n.t(x) : x);
+      const abrir = document.getElementById("eliminar-abrir"), cancelar = document.getElementById("eliminar-cancelar");
+      const desc = document.getElementById("eliminar-desc"), em = document.getElementById("eliminar-msg");
+      const normal = desc.textContent;
+      function pintar(pendiente) {
+        desc.textContent = pendiente ? T("Solicitud enviada: un administrador la revisará. Mientras tanto tu cuenta sigue activa.") : normal;
+        abrir.hidden = pendiente; cancelar.hidden = !pendiente;
+      }
+      Auth.miSolicitudEliminacion().then((r) => { if (r.ok) pintar(!!r.pendiente); });
+      abrir.addEventListener("click", () => {
+        em.classList.remove("ok"); em.textContent = "";
+        window.Tarjeta.formulario({
+          titulo: "Razón",
+          descripcion: "Cuéntanos por qué quieres eliminar tu cuenta. Un administrador revisará tu solicitud.",
+          campos: [{ id: "razon", etiqueta: "Razón", tipo: "textarea", max: 600, placeholder: "Escribe aquí tu razón" }],
+          boton: "Enviar solicitud", peligro: true,
+          enviar: (v) => Auth.solicitarEliminacion(v.razon),
+          errorTexto: Auth.textoError,
+          alOk: () => { pintar(true); em.classList.add("ok"); em.textContent = T("Solicitud enviada."); }
+        });
+      });
+      cancelar.addEventListener("click", async () => {
+        cancelar.disabled = true;
+        const r = await Auth.cancelarEliminacion();
+        cancelar.disabled = false;
+        if (!r.ok) { em.classList.remove("ok"); em.textContent = Auth.textoError(r.error); return; }
+        pintar(false); em.classList.add("ok"); em.textContent = T("Solicitud cancelada.");
+      });
+    })();
+
+    // ---------- Usuarios bloqueados (pestaña Visibilidad) ----------
+    (function () {
+      const T = (x) => (window.I18n ? window.I18n.t(x) : x);
+      const ul = document.getElementById("bloqueados-lista"), vacio = document.getElementById("bloqueados-vacio"), bm = document.getElementById("bloqueados-msg");
+      async function cargar() {
+        const r = await Auth.misBloqueados();
+        if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
+        ul.replaceChildren(); vacio.hidden = r.usuarios.length > 0;
+        r.usuarios.forEach((u) => {
+          const li = document.createElement("li"); li.className = "sesion";
+          const tx = document.createElement("div"); tx.className = "sesion-texto";
+          const t1 = document.createElement("div"); t1.className = "sesion-titulo"; t1.textContent = u.nombre;
+          const t2 = document.createElement("div"); t2.className = "sesion-detalle"; t2.textContent = "@" + u.usuario;
+          tx.append(t1, t2);
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn secondary"; b.textContent = T("Desbloquear");
+          b.addEventListener("click", async () => {
+            b.disabled = true; bm.textContent = "";
+            const x = await Auth.bloquear(u.id, false);
+            if (!x.ok) { b.disabled = false; bm.textContent = Auth.textoError(x.error); return; }
+            cargar();
+          });
+          li.append(tx, b); ul.appendChild(li);
+        });
+      }
+      cargar();
+    })();
+
     document.getElementById("cerrar-sesion").addEventListener("click", () => {
       Auth.cerrarSesion();
     });

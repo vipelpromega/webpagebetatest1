@@ -267,7 +267,7 @@ html.guest body[data-acceso="miembro"] main { display: none; }
 .recorte-zoom-fila { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .recorte-zoom { flex: 1; accent-color: var(--accent); }
 .recorte-botones { display: flex; justify-content: flex-end; gap: 8px; }
-html.gate-open body > .recorte-fondo { visibility: visible; }
+html.gate-open body > .recorte-fondo, html.gate-open body > .tarjeta-fondo, html.gate-open body > .subnotif-caja { visibility: visible; }
 
 /* ---------- Medidor de fuerza (registro) ---------- */
 .cs-medidor { margin-top: 8px; }
@@ -355,3 +355,10 @@ a.subnotif:hover { background: var(--subtle-hover); }
 .subnotif-tit { line-height: 1.35; overflow-wrap: anywhere; }
 .notif-fila.entra { animation: m-entra .3s ease both; }
 @media (prefers-reduced-motion: reduce) { .subnotif-fila, .subnotif-fila.sale { animation-duration: .01s; } }
+
+/* Recuperación de cuenta (bajo la contraseña) y aviso de dispositivo nuevo */
+.gate-recuperar { margin: -4px 0 10px; }
+.gate-recuperar .gate-link { margin: 0; padding-left: 0; }
+.notif-disp { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--subtle); }
+.notif-disp svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.notif-ayuda { margin: 2px 0 4px; font-size: 12.5px; color: var(--muted); }

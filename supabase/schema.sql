@@ -268,6 +268,56 @@ begin
             where x ~* '^[a-z0-9]{2}$'));
 end $$;
 
+-- Dispositivos conocidos de cada cuenta. El primero se registra en silencio; uno distinto genera un aviso en las notificaciones.
+create table if not exists public.dispositivos (
+  usuario_id uuid not null references public.usuarios (id) on delete cascade,
+  huella     text not null,
+  primera    timestamptz not null default now(),
+  ultima     timestamptz not null default now(),
+  primary key (usuario_id, huella)
+);
+create table if not exists public.avisos_dispositivo (
+  id          uuid primary key default gen_random_uuid(),
+  usuario_id  uuid not null references public.usuarios (id) on delete cascade,
+  descripcion text not null,
+  ip          text,
+  pais        text,
+  creado      timestamptz not null default now(),
+  visto       boolean not null default false
+);
+create index if not exists avisos_dispositivo_idx on public.avisos_dispositivo (usuario_id, creado desc);
+alter table public.dispositivos enable row level security;
+alter table public.avisos_dispositivo enable row level security;
+revoke all on table public.dispositivos, public.avisos_dispositivo from public, anon, authenticated;
+
+create or replace function privado.registrar_dispositivo(p_uid uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_ua      text := left(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'user-agent', ''), 200);
+  v_huella  text := md5(regexp_replace(lower(v_ua), '[0-9._]+', '', 'g'));   -- sin números de versión: actualizar el navegador no cuenta
+  v_tenia   boolean;
+  v_so      text;
+  v_nav     text;
+begin
+  select exists (select 1 from public.dispositivos where usuario_id = p_uid) into v_tenia;
+  if exists (select 1 from public.dispositivos where usuario_id = p_uid and huella = v_huella) then
+    update public.dispositivos set ultima = now() where usuario_id = p_uid and huella = v_huella;
+    return;
+  end if;
+  insert into public.dispositivos (usuario_id, huella) values (p_uid, v_huella);
+  if not v_tenia then
+    return;                                                                  -- primer dispositivo: no se avisa
+  end if;
+  v_so  := case when v_ua ~* 'android' then 'Android' when v_ua ~* 'iphone|ipad' then 'iOS' when v_ua ~* 'windows' then 'Windows'
+                when v_ua ~* 'mac os' then 'macOS' when v_ua ~* 'linux' then 'Linux' else 'un dispositivo desconocido' end;
+  v_nav := case when v_ua ~* 'edg/' then 'Edge' when v_ua ~* 'opr/|opera' then 'Opera' when v_ua ~* 'firefox' then 'Firefox'
+                when v_ua ~* 'chrome|crios' then 'Chrome' when v_ua ~* 'safari' then 'Safari' else 'un navegador' end;
+  delete from public.avisos_dispositivo where usuario_id = p_uid and creado < now() - interval '60 days';
+  insert into public.avisos_dispositivo (usuario_id, descripcion, ip, pais)
+  values (p_uid, v_nav || ' en ' || v_so, privado.ip(),
+          (select upper(x) from (select nullif(current_setting('request.headers', true), '')::json ->> 'cf-ipcountry' as x) t where x ~* '^[a-z0-9]{2}$'));
+end $$;
+
 create or replace function privado.nueva_sesion(p_uid uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -277,6 +327,7 @@ begin
   delete from public.sesiones where expira < now();
   v_token := encode(extensions.gen_random_bytes(32), 'hex');
   v_exp   := now() + interval '30 days';
+  perform privado.registrar_dispositivo(p_uid);
   insert into public.sesiones (token, usuario_id, expira, dispositivo, ip)
   values (privado.hash_texto(v_token), p_uid, v_exp,
           left(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'user-agent', ''), 200),
@@ -864,6 +915,7 @@ create table if not exists public.roles (
   creado      timestamptz not null default now()
 );
 alter table public.roles add column if not exists color_simbolo text check (color_simbolo is null or color_simbolo ~ '^#[0-9a-fA-F]{6}$');
+alter table public.roles add column if not exists dias_antiguedad int check (dias_antiguedad is null or dias_antiguedad > 0);
 create unique index if not exists roles_nombre_un on public.roles (lower(btrim(nombre)));
 create table if not exists public.usuario_roles (
   usuario_id uuid not null references public.usuarios(id) on delete cascade,
@@ -878,18 +930,34 @@ insert into public.roles (id, nombre, descripcion, prioridad, forma, simbolo, co
   ('fundador', 'Fundador', 'Creó la página y es su fundador.', 1, 'dentado', 'palomita', '#6fd0ff', '#1a5df0', true),
   ('admin', 'Administrador', 'Administra la página principal.', 2, 'dentado', 'estrella', '#d7a0ff', '#6c2fe6', true)
 on conflict (id) do nothing;
+-- Insignias automáticas por antigüedad: cada cuenta recibe solo la más alta que cumple (al cumplir el siguiente plazo «mejora»)
+-- y se ven en la lista de roles (no junto al nombre). No se asignan a mano.
+insert into public.roles (id, nombre, descripcion, prioridad, forma, simbolo, color1, color2, color_simbolo, sistema, dias_antiguedad) values
+  ('ant-1d', '1 día', 'Lleva 1 día en la página.', 906, 'circulo', 'punto', '#c99a62', '#7a5a2c', '#ffffff', true, 1),
+  ('ant-1m', '1 mes', 'Lleva 1 mes en la página.', 905, 'circulo', 'palomita', '#cfd6df', '#7d8794', '#ffffff', true, 30),
+  ('ant-3m', '3 meses', 'Lleva 3 meses en la página.', 904, 'cuadrado', 'palomita', '#6fd0ff', '#1d8cf8', '#ffffff', true, 90),
+  ('ant-6m', '6 meses', 'Lleva 6 meses en la página.', 903, 'hexagono', 'palomita', '#4ade80', '#059669', '#ffffff', true, 180),
+  ('ant-1a', '1 año', 'Lleva 1 año en la página.', 902, 'escudo', 'estrella', '#f8e08e', '#d4a017', '#ffffff', true, 365),
+  ('ant-3a', '3 años', 'Lleva 3 años en la página.', 901, 'rombo', 'estrella', '#ff9ad5', '#c026d3', '#ffffff', true, 1095),
+  ('ant-5a', '5 años o más', 'Lleva 5 años o más en la página.', 900, 'dentado', 'corona', '#ff9a6b', '#e11d48', '#ffffff', true, 1825)
+on conflict (id) do nothing;
 
 -- Roles de una cuenta (ordenados por prioridad: el primero es el que se ve junto al nombre)
 create or replace function privado.roles_de(p_uid uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'nombre', r.nombre, 'descripcion', r.descripcion,
-           'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo)
+           'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo, 'insignia', r.dias_antiguedad is not null)
            order by r.prioridad, r.id), '[]'::jsonb)
     from public.roles r
    where p_uid is not null and (
          (r.id = 'fundador' and exists (select 1 from public.usuarios u where u.id = p_uid and u.es_fundador))
       or (r.id = 'admin'    and exists (select 1 from public.usuarios u where u.id = p_uid and u.es_admin_web))
-      or exists (select 1 from public.usuario_roles ur where ur.usuario_id = p_uid and ur.rol_id = r.id));
+      or exists (select 1 from public.usuario_roles ur where ur.usuario_id = p_uid and ur.rol_id = r.id)
+      -- insignia de antigüedad: solo la más alta que ya cumple
+      or (r.dias_antiguedad is not null and r.dias_antiguedad = (
+            select max(r2.dias_antiguedad) from public.roles r2, public.usuarios u2
+             where u2.id = p_uid and r2.dias_antiguedad is not null
+               and r2.dias_antiguedad <= floor(extract(epoch from (now() - u2.creado)) / 86400))));
 $$;
 revoke all on function privado.roles_de(uuid) from public, anon, authenticated;
 
@@ -897,9 +965,58 @@ revoke all on function privado.roles_de(uuid) from public, anon, authenticated;
 create or replace function public.lista_roles()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('ok', true, 'roles', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'nombre', r.nombre,
-           'descripcion', r.descripcion, 'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo)
+           'descripcion', r.descripcion, 'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo, 'insignia', r.dias_antiguedad is not null)
            order by r.prioridad, r.id) from public.roles r), '[]'::jsonb));
 $$;
+
+-- Perfil ampliado: estado personalizado, cumpleaños, enlaces y banner
+alter table public.usuarios add column if not exists estado_texto text check (estado_texto is null or char_length(estado_texto) <= 60);
+alter table public.usuarios add column if not exists cumple date;
+alter table public.usuarios add column if not exists link_youtube text;
+alter table public.usuarios add column if not exists link_spotify text;
+alter table public.usuarios add column if not exists link_roblox  text;
+alter table public.usuarios add column if not exists banner text;
+
+-- Banner: misma regla que la foto (PNG/JPEG/WebP en base64, nunca SVG) pero más grande
+create or replace function privado.banner_valido(p text)
+returns boolean language sql immutable set search_path = '' as $$
+  select p is null
+      or (char_length(p) <= 160000
+          and p ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')
+$$;
+
+-- Enlace permitido: solo https y solo el sitio que corresponde ('youtube', 'spotify' o 'roblox'); sin espacios ni comillas
+create or replace function privado.enlace_valido(p text, p_sitio text)
+returns boolean language sql immutable set search_path = '' as $$
+  select p is null or (
+    char_length(p) <= 200
+    and p ~ '^https://[^\s<>"''\\]+$'
+    and p ~* case p_sitio
+          when 'youtube' then '^https://([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(/|$)'
+          when 'spotify' then '^https://([a-z0-9-]+\.)?spotify\.com(/|$)'
+          when 'roblox'  then '^https://([a-z0-9-]+\.)?roblox\.com(/|$)'
+          else '^$' end)
+$$;
+
+-- Usuarios bloqueados: «de» bloqueó a «a». Bloquear quita seguimientos, amistad y solicitudes en los dos sentidos,
+-- y deja de mostrarse el uno al otro (listas y perfil).
+create table if not exists public.bloqueos (
+  de     uuid not null references public.usuarios (id) on delete cascade,
+  a      uuid not null references public.usuarios (id) on delete cascade,
+  creado timestamptz not null default now(),
+  primary key (de, a),
+  check (de <> a)
+);
+create index if not exists bloqueos_a_idx on public.bloqueos (a);
+alter table public.bloqueos enable row level security;
+revoke all on table public.bloqueos from public, anon, authenticated;
+
+create or replace function privado.bloqueado_entre(p_a uuid, p_b uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_a is not null and p_b is not null and exists (
+    select 1 from public.bloqueos b where (b.de = p_a and b.a = p_b) or (b.de = p_b and b.a = p_a))
+$$;
+revoke all on function privado.bloqueado_entre(uuid, uuid) from public, anon, authenticated;
 
 -- Amistades: son de dos sentidos. Cuando alguien acepta una solicitud se guardan las dos filas
 -- (usuario→amigo y amigo→usuario), así «los amigos de X» sigue siendo «las filas donde usuario = X».
@@ -1014,6 +1131,9 @@ begin
   if not exists (select 1 from public.usuarios where id = p_id and not suspendida) then
     return jsonb_build_object('ok', false, 'error', 'no_existe');
   end if;
+  if coalesce(p_seguir, true) and privado.bloqueado_entre(v.id, p_id) then
+    return jsonb_build_object('ok', false, 'error', 'bloqueado');
+  end if;
   if coalesce(p_seguir, true) then
     insert into public.seguimientos (seguidor, seguido, aviso) values (v.id, p_id, true) on conflict do nothing;
   else
@@ -1089,6 +1209,9 @@ begin
   end if;
   if not exists (select 1 from public.usuarios where id = p_id and not suspendida) then
     return jsonb_build_object('ok', false, 'error', 'no_existe');
+  end if;
+  if p_accion in ('agregar', 'mejor', 'aceptar', 'aceptar_mejor') and privado.bloqueado_entre(v.id, p_id) then
+    return jsonb_build_object('ok', false, 'error', 'bloqueado');
   end if;
   v_amigos := exists (select 1 from public.amistades where usuario = v.id and amigo = p_id);
 
@@ -1187,7 +1310,11 @@ begin
           union all
           select 's' || g.seguidor::text || g.creado::text
             from public.seguimientos g join public.usuarios x on x.id = g.seguidor
-           where g.seguido = v.id and g.aviso and not x.suspendida) n;
+           where g.seguido = v.id and g.aviso and not x.suspendida
+          union all
+          select 'd' || d.id::text
+            from public.avisos_dispositivo d
+           where d.usuario_id = v.id and not d.visto) n;
   return jsonb_build_object('ok', true, 'total', v_total, 'firma', v_firma);
 end $$;
 
@@ -1204,6 +1331,9 @@ begin
   end if;
   v_cant := public.notificaciones_cantidad(p_token);
   return jsonb_build_object('ok', true, 'total', v_cant -> 'total', 'firma', v_cant -> 'firma',
+    'avisos', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'descripcion', d.descripcion, 'ip', d.ip, 'pais', d.pais, 'creado', d.creado)
+                                         order by d.creado desc)
+                          from public.avisos_dispositivo d where d.usuario_id = v.id and not d.visto), '[]'::jsonb),
     'items', coalesce((
       select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'avatar', x.avatar, 'usuario', x.usuario,
                                           'tipo', n.tipo, 'creado', n.creado, 'admin', x.es_admin_web, 'fundador', x.es_fundador, 'roles', privado.roles_de(x.id)) order by n.creado desc, x.id)
@@ -1226,6 +1356,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'sesion');
   end if;
   update public.seguimientos set aviso = false where seguido = v.id and seguidor = p_id and aviso;
+  update public.avisos_dispositivo set visto = true where usuario_id = v.id and id = p_id and not visto;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -1268,7 +1399,7 @@ begin
                        'admin', x.es_admin_web, 'fundador', x.es_fundador, 'roles', privado.roles_de(x.id), 'mejor', exists (select 1 from public.amistades m where m.usuario = v.id and m.amigo = x.id and m.mejor))
                        order by a.creado desc, x.id)
         from public.amistades a join public.usuarios x on x.id = a.amigo
-       where a.usuario = u.id and not x.suspendida), '[]'::jsonb));
+       where a.usuario = u.id and not x.suspendida and not privado.bloqueado_entre(v.id, x.id)), '[]'::jsonb));
   end if;
   return jsonb_build_object('ok', true, 'tipo', p_tipo, 'usuarios', coalesce((
     select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'avatar', x.avatar, 'usuario', x.usuario,
@@ -1276,7 +1407,7 @@ begin
                      order by s.creado desc, x.id)
       from public.seguimientos s
       join public.usuarios x on x.id = case when p_tipo = 'seguidores' then s.seguidor else s.seguido end
-     where not x.suspendida
+     where not x.suspendida and not privado.bloqueado_entre(v.id, x.id)
        and case when p_tipo = 'seguidores' then s.seguido else s.seguidor end = u.id), '[]'::jsonb));
 end $$;
 
@@ -1315,6 +1446,9 @@ begin
   if u.id is null then
     return jsonb_build_object('ok', false, 'error', 'no_existe');
   end if;
+  if v_miembro and exists (select 1 from public.bloqueos b where b.de = u.id and b.a = v.id) then
+    return jsonb_build_object('ok', false, 'error', 'no_existe');      -- si alguien te bloqueó, su perfil no existe para ti
+  end if;
   v_ver := privado.ve_estado(u.id, u.visibilidades, u.visible_invitados, v.id, v_miembro);
   return jsonb_build_object('ok', true, 'miembro', v_miembro,
     'perfil', jsonb_build_object(
@@ -1329,6 +1463,15 @@ begin
       'fundador', u.es_fundador,
       'roles', privado.roles_de(u.id),
       'descripcion', u.descripcion,
+      'estado_texto', case when v_miembro then u.estado_texto end,
+      'cumple_dia',  case when v_miembro and u.cumple is not null then extract(day from u.cumple)::int end,
+      'cumple_mes',  case when v_miembro and u.cumple is not null then extract(month from u.cumple)::int end,
+      'cumple',      case when v_miembro and u.id = v.id then to_char(u.cumple, 'YYYY-MM-DD') end,
+      'link_youtube', case when v_miembro then u.link_youtube end,
+      'link_spotify', case when v_miembro then u.link_spotify end,
+      'link_roblox',  case when v_miembro then u.link_roblox end,
+      'banner',       case when v_miembro then u.banner end,
+      'bloqueado', v_miembro and exists (select 1 from public.bloqueos b where b.de = v.id and b.a = u.id),
       'ver_seguim', privado.ve_seguim(u.id, u.visibilidades_seguim, v.id),
       'amigo', v_miembro and exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = u.id),
       'mejor', v_miembro and exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = u.id and a.mejor),
@@ -1373,7 +1516,7 @@ begin
              privado.roles_de(u.id) as roles,
              (v_miembro and exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = u.id and a.mejor)) as mejor
         from public.usuarios u
-       where not u.suspendida
+       where not u.suspendida and not (v_miembro and privado.bloqueado_entre(v.id, u.id))
        order by coalesce(privado.en_linea(u.visto, u.saliendo, u.estado_manual)
                  and privado.ve_estado(u.id, u.visibilidades, u.visible_invitados, v.id, v_miembro), false) desc,
                 lower(u.nombre), u.id
@@ -1399,7 +1542,7 @@ begin
                 and privado.ve_estado(u.id, u.visibilidades, u.visible_invitados, v.id, v_miembro)
                  then 'online' else 'offline'
              end))
-      from (select * from public.usuarios u0 where not u0.suspendida order by lower(u0.nombre), u0.id limit 60) u), '[]'::jsonb));
+      from (select * from public.usuarios u0 where not u0.suspendida and not (v_miembro and privado.bloqueado_entre(v.id, u0.id)) order by lower(u0.nombre), u0.id limit 60) u), '[]'::jsonb));
 end $$;
 
 -- 6b) Sesiones activas de la cuenta
@@ -1733,11 +1876,15 @@ begin
     return jsonb_build_object('ok', false, 'error', 'no_autorizado');
   end if;
   return jsonb_build_object('ok', true, 'roles', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'nombre', r.nombre,
-    'descripcion', r.descripcion, 'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo,
+    'descripcion', r.descripcion, 'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo, 'insignia', r.dias_antiguedad is not null,
     'sistema', r.sistema,
-    'usuarios', case r.id when 'fundador' then (select count(*) from public.usuarios where es_fundador)
-                          when 'admin' then (select count(*) from public.usuarios where es_admin_web)
-                          else (select count(*) from public.usuario_roles ur where ur.rol_id = r.id) end)
+    'usuarios', case when r.id = 'fundador' then (select count(*) from public.usuarios where es_fundador)
+                     when r.id = 'admin' then (select count(*) from public.usuarios where es_admin_web)
+                     when r.dias_antiguedad is not null then (select count(*) from public.usuarios u
+                        where floor(extract(epoch from (now() - u.creado)) / 86400) >= r.dias_antiguedad
+                          and not exists (select 1 from public.roles r2 where r2.dias_antiguedad > r.dias_antiguedad
+                                            and floor(extract(epoch from (now() - u.creado)) / 86400) >= r2.dias_antiguedad))
+                     else (select count(*) from public.usuario_roles ur where ur.rol_id = r.id) end)
     order by r.prioridad, r.id) from public.roles r), '[]'::jsonb));
 end $$;
 
@@ -1831,6 +1978,9 @@ begin
   end if;
   if p_rol = 'fundador' then
     return jsonb_build_object('ok', false, 'error', 'solo_consola');
+  end if;
+  if exists (select 1 from public.roles where id = p_rol and dias_antiguedad is not null) then
+    return jsonb_build_object('ok', false, 'error', 'automatico');   -- las insignias de antigüedad se dan solas
   end if;
   select c.usado_por into v_uid from public.codigos c where c.id = p_id;
   if v_uid is null then
@@ -2131,6 +2281,376 @@ end $$;
 --  Permisos
 -- ---------------------------------------------------------------------
 -- Web pública: solo estas funciones (clave anon)
+-- ---------------------------------------------------------------------
+--  Perfil ampliado, bloqueos y solicitudes (reportes, eliminación de cuenta, recuperación)
+-- ---------------------------------------------------------------------
+create or replace function public.guardar_perfil(p_token text, p_estado_texto text, p_cumple text, p_youtube text, p_spotify text, p_roblox text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  t text;
+  d date;
+  yt text := nullif(btrim(coalesce(p_youtube, '')), '');
+  sp text := nullif(btrim(coalesce(p_spotify, '')), '');
+  rb text := nullif(btrim(coalesce(p_roblox, '')), '');
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  t := btrim(regexp_replace(coalesce(p_estado_texto, ''), '[\x00-\x1F\x7F]', '', 'g'));
+  if char_length(t) > 60 then
+    return jsonb_build_object('ok', false, 'error', 'estado_largo');
+  end if;
+  if nullif(btrim(coalesce(p_cumple, '')), '') is not null then
+    if btrim(p_cumple) !~ '^\d{4}-\d{2}-\d{2}$' then
+      return jsonb_build_object('ok', false, 'error', 'cumple');
+    end if;
+    begin
+      d := btrim(p_cumple)::date;
+    exception when others then
+      return jsonb_build_object('ok', false, 'error', 'cumple');
+    end;
+    if d > current_date or d < date '1900-01-01' then
+      return jsonb_build_object('ok', false, 'error', 'cumple');
+    end if;
+  end if;
+  if not privado.enlace_valido(yt, 'youtube') then return jsonb_build_object('ok', false, 'error', 'enlace_youtube'); end if;
+  if not privado.enlace_valido(sp, 'spotify') then return jsonb_build_object('ok', false, 'error', 'enlace_spotify'); end if;
+  if not privado.enlace_valido(rb, 'roblox')  then return jsonb_build_object('ok', false, 'error', 'enlace_roblox'); end if;
+  update public.usuarios
+     set estado_texto = nullif(t, ''), cumple = d, link_youtube = yt, link_spotify = sp, link_roblox = rb
+   where id = v.id;
+  return jsonb_build_object('ok', true, 'estado_texto', nullif(t, ''), 'cumple', to_char(d, 'YYYY-MM-DD'),
+                            'link_youtube', yt, 'link_spotify', sp, 'link_roblox', rb);
+end $$;
+
+create or replace function public.cambiar_banner(p_token text, p_banner text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  b text := nullif(p_banner, '');
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  if not privado.banner_valido(b) then
+    return jsonb_build_object('ok', false, 'error', 'banner_formato');
+  end if;
+  update public.usuarios set banner = b where id = v.id;
+  return jsonb_build_object('ok', true, 'banner', b);
+end $$;
+
+-- Datos propios del perfil ampliado (para el formulario de Configuración)
+create or replace function public.mi_perfil_extra(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  return jsonb_build_object('ok', true, 'estado_texto', v.estado_texto, 'cumple', to_char(v.cumple, 'YYYY-MM-DD'),
+    'link_youtube', v.link_youtube, 'link_spotify', v.link_spotify, 'link_roblox', v.link_roblox, 'banner', v.banner);
+end $$;
+
+-- Bloquear / desbloquear
+create or replace function public.bloquear(p_token text, p_id uuid, p_valor boolean default true)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  if p_id is null or p_id = v.id then
+    return jsonb_build_object('ok', false, 'error', 'propio');
+  end if;
+  if not exists (select 1 from public.usuarios where id = p_id) then
+    return jsonb_build_object('ok', false, 'error', 'no_existe');
+  end if;
+  if coalesce(p_valor, true) then
+    if not exists (select 1 from public.bloqueos where de = v.id and a = p_id)
+       and (select count(*) from public.bloqueos where de = v.id) >= 200 then
+      return jsonb_build_object('ok', false, 'error', 'limite');
+    end if;
+    insert into public.bloqueos (de, a) values (v.id, p_id) on conflict do nothing;
+    delete from public.seguimientos where (seguidor = v.id and seguido = p_id) or (seguidor = p_id and seguido = v.id);
+    delete from public.amistades where (usuario = v.id and amigo = p_id) or (usuario = p_id and amigo = v.id);
+    delete from public.solicitudes_amistad where (de = v.id and para = p_id) or (de = p_id and para = v.id);
+  else
+    delete from public.bloqueos where de = v.id and a = p_id;
+  end if;
+  return jsonb_build_object('ok', true, 'bloqueado', coalesce(p_valor, true));
+end $$;
+
+create or replace function public.mis_bloqueados(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  return jsonb_build_object('ok', true, 'usuarios', coalesce((
+    select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'usuario', x.usuario, 'avatar', x.avatar) order by b.creado desc, x.id)
+      from public.bloqueos b join public.usuarios x on x.id = b.a
+     where b.de = v.id), '[]'::jsonb));
+end $$;
+
+-- Solicitudes que llegan al panel de administración: reportes de usuarios, pedidos de eliminar cuenta y recuperación de cuenta
+create table if not exists public.solicitudes (
+  id             uuid primary key default gen_random_uuid(),
+  tipo           text not null check (tipo in ('reporte', 'eliminacion', 'recuperacion')),
+  de             uuid references public.usuarios (id) on delete set null,
+  contra         uuid references public.usuarios (id) on delete set null,
+  de_usuario     text,
+  contra_usuario text,
+  usuario_txt    text,
+  texto          text not null check (char_length(texto) between 1 and 600),
+  estado         text not null default 'pendiente' check (estado in ('pendiente', 'resuelta', 'descartada')),
+  ip             text,
+  creado         timestamptz not null default now(),
+  cerrada_en     timestamptz,
+  cerrada_por    uuid
+);
+create index if not exists solicitudes_idx on public.solicitudes (tipo, estado, creado desc);
+alter table public.solicitudes enable row level security;
+revoke all on table public.solicitudes from public, anon, authenticated;
+
+-- Limpia el texto de una solicitud (sin caracteres de control; máx. 600). Devuelve null si queda vacío.
+create or replace function privado.texto_solicitud(p text)
+returns text language sql immutable set search_path = '' as $$
+  select nullif(btrim(regexp_replace(coalesce(p, ''), '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '', 'g')), '')
+$$;
+
+create or replace function public.reportar_usuario(p_token text, p_id uuid, p_motivo text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  u public.usuarios;
+  t text := privado.texto_solicitud(p_motivo);
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  if p_id is null or p_id = v.id then
+    return jsonb_build_object('ok', false, 'error', 'propio');
+  end if;
+  select * into u from public.usuarios where id = p_id;
+  if u.id is null then
+    return jsonb_build_object('ok', false, 'error', 'no_existe');
+  end if;
+  if t is null then
+    return jsonb_build_object('ok', false, 'error', 'vacio');
+  end if;
+  if char_length(t) > 600 then
+    return jsonb_build_object('ok', false, 'error', 'larga');
+  end if;
+  if exists (select 1 from public.solicitudes where tipo = 'reporte' and de = v.id and contra = p_id and estado = 'pendiente') then
+    return jsonb_build_object('ok', false, 'error', 'ya_reportado');
+  end if;
+  if (select count(*) from public.solicitudes where tipo = 'reporte' and de = v.id and creado > now() - interval '1 day') >= 5 then
+    return jsonb_build_object('ok', false, 'error', 'demasiadas');
+  end if;
+  insert into public.solicitudes (tipo, de, contra, de_usuario, contra_usuario, texto, ip)
+  values ('reporte', v.id, u.id, v.usuario, u.usuario, t, privado.ip());
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.solicitar_eliminacion(p_token text, p_razon text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v public.usuarios;
+  t text := privado.texto_solicitud(p_razon);
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  if t is null then
+    return jsonb_build_object('ok', false, 'error', 'vacio');
+  end if;
+  if char_length(t) > 600 then
+    return jsonb_build_object('ok', false, 'error', 'larga');
+  end if;
+  if exists (select 1 from public.solicitudes where tipo = 'eliminacion' and de = v.id and estado = 'pendiente') then
+    return jsonb_build_object('ok', false, 'error', 'ya_pendiente');
+  end if;
+  insert into public.solicitudes (tipo, de, de_usuario, texto, ip)
+  values ('eliminacion', v.id, v.usuario, t, privado.ip());
+  return jsonb_build_object('ok', true, 'pendiente', true);
+end $$;
+
+create or replace function public.mi_solicitud_eliminacion(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; r public.solicitudes;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  select * into r from public.solicitudes where tipo = 'eliminacion' and de = v.id and estado = 'pendiente' order by creado desc limit 1;
+  return jsonb_build_object('ok', true, 'pendiente', r.id is not null, 'creado', r.creado);
+end $$;
+
+create or replace function public.cancelar_eliminacion(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  delete from public.solicitudes where tipo = 'eliminacion' and de = v.id and estado = 'pendiente';
+  return jsonb_build_object('ok', true, 'pendiente', false);
+end $$;
+
+-- Recuperación de cuenta: la envía alguien sin sesión. La respuesta es siempre la misma exista o no la cuenta
+-- (no revela qué usuarios existen). Máx. 3 por hora desde la misma IP y una sola pendiente por usuario.
+create or replace function public.solicitar_recuperacion(p_usuario text, p_texto text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  n   text := lower(btrim(coalesce(p_usuario, '')));
+  t   text := privado.texto_solicitud(p_texto);
+  v_ip text := privado.ip();
+  u   uuid;
+begin
+  n := ltrim(n, '@');
+  if n !~ '^[a-z0-9._-]{3,20}$' then
+    return jsonb_build_object('ok', false, 'error', 'usuario');
+  end if;
+  if t is null then
+    return jsonb_build_object('ok', false, 'error', 'vacio');
+  end if;
+  if char_length(t) > 600 then
+    return jsonb_build_object('ok', false, 'error', 'larga');
+  end if;
+  if (select count(*) from public.solicitudes where tipo = 'recuperacion' and ip = v_ip and creado > now() - interval '1 hour') >= 3 then
+    return jsonb_build_object('ok', false, 'error', 'demasiadas');
+  end if;
+  if exists (select 1 from public.solicitudes where tipo = 'recuperacion' and usuario_txt = n and estado = 'pendiente') then
+    return jsonb_build_object('ok', true);                      -- ya hay una pendiente: no se duplica
+  end if;
+  select id into u from public.usuarios where usuario = n;
+  insert into public.solicitudes (tipo, de, de_usuario, usuario_txt, texto, ip) values ('recuperacion', u, null, n, t, v_ip);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Panel: lista de solicitudes. p_tipo: null/'reporte'/'eliminacion'/'recuperacion'; p_estado: 'pendiente' o 'cerradas' (otro = todas)
+create or replace function public.admin_listar_solicitudes(p_tipo text default null, p_estado text default 'pendiente', p_limite int default 100)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_admin uuid := privado.admin_id();
+begin
+  if v_admin is null then
+    return jsonb_build_object('ok', false, 'error', 'no_autorizado');
+  end if;
+  return jsonb_build_object('ok', true,
+    'pendientes', jsonb_build_object(
+      'reporte',      (select count(*) from public.solicitudes where tipo = 'reporte' and estado = 'pendiente'),
+      'eliminacion',  (select count(*) from public.solicitudes where tipo = 'eliminacion' and estado = 'pendiente'),
+      'recuperacion', (select count(*) from public.solicitudes where tipo = 'recuperacion' and estado = 'pendiente')),
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', s.id, 'tipo', s.tipo, 'estado', s.estado, 'texto', s.texto, 'creado', s.creado, 'cerrada_en', s.cerrada_en,
+               'de_usuario', coalesce(s.de_usuario, s.usuario_txt), 'de_nombre', x.nombre, 'de_existe', x.id is not null,
+               'contra_usuario', s.contra_usuario, 'contra_nombre', y.nombre, 'contra_existe', y.id is not null,
+               'ip', s.ip) order by s.creado desc)
+        from (select * from public.solicitudes q
+               where (p_tipo is null or q.tipo = p_tipo)
+                 and case when p_estado = 'pendiente' then q.estado = 'pendiente'
+                          when p_estado = 'cerradas' then q.estado <> 'pendiente' else true end
+               order by q.creado desc limit greatest(least(coalesce(p_limite, 100), 300), 1)) s
+        left join public.usuarios x on x.id = s.de
+        left join public.usuarios y on y.id = s.contra), '[]'::jsonb));
+end $$;
+
+create or replace function public.admin_cerrar_solicitud(p_id uuid, p_estado text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := privado.admin_id();
+  r public.solicitudes;
+begin
+  if v_admin is null then
+    return jsonb_build_object('ok', false, 'error', 'no_autorizado');
+  end if;
+  if p_estado is null or p_estado not in ('resuelta', 'descartada') then
+    return jsonb_build_object('ok', false, 'error', 'estado');
+  end if;
+  update public.solicitudes set estado = p_estado, cerrada_en = now(), cerrada_por = v_admin
+   where id = p_id and estado = 'pendiente' returning * into r;
+  if r.id is null then
+    return jsonb_build_object('ok', false, 'error', 'no_existe');
+  end if;
+  perform privado.auditar(v_admin, 'cerrar_solicitud',
+    jsonb_build_object('tipo', r.tipo, 'estado', p_estado, 'usuario', coalesce(r.de_usuario, r.usuario_txt), 'contra', r.contra_usuario));
+  return jsonb_build_object('ok', true, 'estado', p_estado);
+end $$;
+
+-- Atiende una solicitud de eliminación borrando la cuenta (exige la contraseña maestra; queda en Registros)
+create or replace function public.admin_eliminar_cuenta(p_id uuid, p_maestra text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := privado.admin_id();
+  v_err   jsonb;
+  r public.solicitudes;
+begin
+  if v_admin is null then
+    return jsonb_build_object('ok', false, 'error', 'no_autorizado');
+  end if;
+  v_err := privado.verificar_maestra(v_admin, p_maestra);
+  if v_err is not null then
+    return v_err;
+  end if;
+  select * into r from public.solicitudes where id = p_id and tipo = 'eliminacion' and estado = 'pendiente';
+  if r.id is null then
+    return jsonb_build_object('ok', false, 'error', 'no_existe');
+  end if;
+  if r.de is null then
+    return jsonb_build_object('ok', false, 'error', 'sin_cuenta');
+  end if;
+  if exists (select 1 from public.usuarios where id = r.de and es_fundador) then
+    return jsonb_build_object('ok', false, 'error', 'fundador');
+  end if;
+  update public.solicitudes set estado = 'resuelta', cerrada_en = now(), cerrada_por = v_admin where id = r.id;
+  delete from public.usuarios where id = r.de;
+  perform privado.auditar(v_admin, 'eliminar_cuenta', jsonb_build_object('usuario', r.de_usuario));
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.guardar_perfil(text, text, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
+revoke all on function public.mi_perfil_extra(text) from public, anon, authenticated;
+revoke all on function public.bloquear(text, uuid, boolean) from public, anon, authenticated;
+revoke all on function public.mis_bloqueados(text) from public, anon, authenticated;
+revoke all on function public.reportar_usuario(text, uuid, text) from public, anon, authenticated;
+revoke all on function public.solicitar_eliminacion(text, text) from public, anon, authenticated;
+revoke all on function public.mi_solicitud_eliminacion(text) from public, anon, authenticated;
+revoke all on function public.cancelar_eliminacion(text) from public, anon, authenticated;
+revoke all on function public.solicitar_recuperacion(text, text) from public, anon, authenticated;
+revoke all on function public.admin_listar_solicitudes(text, text, int) from public, anon, authenticated;
+revoke all on function public.admin_cerrar_solicitud(uuid, text) from public, anon, authenticated;
+revoke all on function public.admin_eliminar_cuenta(uuid, text) from public, anon, authenticated;
+revoke all on function privado.registrar_dispositivo(uuid) from public, anon, authenticated;
+revoke all on function privado.banner_valido(text) from public, anon, authenticated;
+revoke all on function privado.enlace_valido(text, text) from public, anon, authenticated;
+revoke all on function privado.texto_solicitud(text) from public, anon, authenticated;
+grant execute on function public.guardar_perfil(text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.cambiar_banner(text, text) to anon, authenticated;
+grant execute on function public.mi_perfil_extra(text) to anon, authenticated;
+grant execute on function public.bloquear(text, uuid, boolean) to anon, authenticated;
+grant execute on function public.mis_bloqueados(text) to anon, authenticated;
+grant execute on function public.reportar_usuario(text, uuid, text) to anon, authenticated;
+grant execute on function public.solicitar_eliminacion(text, text) to anon, authenticated;
+grant execute on function public.mi_solicitud_eliminacion(text) to anon, authenticated;
+grant execute on function public.cancelar_eliminacion(text) to anon, authenticated;
+grant execute on function public.solicitar_recuperacion(text, text) to anon, authenticated;
+grant execute on function public.admin_listar_solicitudes(text, text, int) to authenticated;
+grant execute on function public.admin_cerrar_solicitud(uuid, text) to authenticated;
+grant execute on function public.admin_eliminar_cuenta(uuid, text) to authenticated;
+
 revoke all on function public.verificar_codigo(text)               from public, anon, authenticated;
 revoke all on function public.registrar(text, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_avatar(text, text)           from public, anon, authenticated;

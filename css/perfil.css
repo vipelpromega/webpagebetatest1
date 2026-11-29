@@ -121,3 +121,17 @@
 .roles-pag-item .rol-ico svg { width: 36px; height: 36px; }
 .roles-pag-texto h3 { margin: 0 0 2px; font-size: 16px; }
 .roles-pag-texto p { margin: 0; color: var(--muted); font-size: 14px; }
+
+/* ---------- Banner, estado personalizado, enlaces ---------- */
+.perfil-banner { height: 130px; margin-bottom: 1rem; border-radius: var(--radius-sm); overflow: hidden; background: var(--subtle); }
+.perfil-banner[hidden] { display: none; }
+.perfil-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.perfil-estado-texto { margin: 6px 0 0; padding: 4px 10px; display: inline-block; max-width: 100%; font-size: 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--subtle); overflow-wrap: anywhere; }
+.perfil-estado-texto[hidden] { display: none; }
+.perfil-enlaces { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 1rem; }
+.perfil-enlaces[hidden] { display: none; }
+.perfil-enlace { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: inherit; background: var(--subtle); transition: background .15s ease; }
+.perfil-enlace:hover { background: var(--subtle-hover); }
+.perfil-enlace svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.perfil-enlace[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translate(-50%, 4px); padding: 4px 8px; font-size: 12px; white-space: nowrap; border-radius: 6px; background: var(--flyout); border: 1px solid var(--border); box-shadow: var(--shadow-dialog, 0 4px 14px rgba(0,0,0,.3)); opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease; z-index: 20; }
+.perfil-enlace:hover::after, .perfil-enlace:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
