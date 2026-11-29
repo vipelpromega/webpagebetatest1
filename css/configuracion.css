@@ -300,12 +300,21 @@
 
 /* Perfil (banner, formulario) y bloqueados */
 .banner-edit { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-.banner-prev { height: 96px; border-radius: var(--radius-sm); border: 1px dashed var(--border); overflow: hidden; display: grid; place-items: center; background: var(--subtle); }
+.banner-prev { aspect-ratio: 5.5 / 1; min-height: 64px; position: relative; border-radius: var(--radius-sm); border: 1px dashed var(--border); overflow: hidden; display: grid; place-items: center; background: var(--subtle); }
 .banner-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .banner-vacio { color: var(--muted); font-size: 13px; }
 .banner-botones { display: flex; gap: 8px; flex-wrap: wrap; }
 .perfil-form { display: flex; flex-direction: column; gap: 10px; }
 .perfil-form[hidden] { display: none; }
 .vis-card .nota[hidden], .vis-card .btn[hidden], .setting-control .btn[hidden] { display: none; }
+.banner-prev.movible { cursor: grab; touch-action: none; user-select: none; }
+.banner-prev.movible.arrastrando { cursor: grabbing; }
+.banner-prev.movible:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.banner-prev img { transition: opacity .3s ease; }
+.banner-prev, .banner-prev.movible { transition: background .35s ease, border-color .2s; }
+.banner-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--subtle); animation: m-arriba .35s var(--ease-out) both; }
+.banner-panel[hidden] { display: none; }
 .banner-colores { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.banner-colores [hidden] { display: none; }
 .banner-ang { display: flex; flex-direction: column; gap: 4px; }
+.banner-botones .btn.activo { box-shadow: inset 0 0 0 2px var(--accent); }

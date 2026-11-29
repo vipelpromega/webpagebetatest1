@@ -69,6 +69,8 @@ drop function if exists public.admin_desbloquear(text, text);
 drop function if exists public.admin_consola(text);
 drop function if exists public.guardar_perfil(text, text, text, text, text, text);
 drop function if exists public.cambiar_banner(text, text);
+drop function if exists public.cambiar_banner_pos(text, int, int);
+drop function if exists public.cambiar_estado_texto(text, text);
 drop function if exists public.mi_perfil_extra(text);
 drop function if exists public.bloquear(text, uuid, boolean);
 drop function if exists public.mis_bloqueados(text);

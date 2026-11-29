@@ -93,20 +93,59 @@
     { k: "link_roblox", n: "Roblox", re: /^https:\/\/([a-z0-9-]+\.)?roblox\.com(\/|$)[^\s<>"']*$/i,
       i: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5" transform="rotate(15 12 12)"/><rect x="10.3" y="10.3" width="3.4" height="3.4" transform="rotate(15 12 12)"/></svg>' }
   ];
-  var perfilActual = null;
+  var perfilActual = null, editandoEstado = false;
+  function posCss(pos) { var m = /^(\d{1,3}) (\d{1,3})$/.exec(pos || ""); return m ? m[1] + "% " + m[2] + "%" : "50% 50%"; }
+  // Estado personalizado: burbuja de pensamiento; en tu perfil se edita ahí mismo
+  function pintarPensamiento(p) {
+    var et = $("perfil-estado-texto"), card = document.querySelector(".perfil-card");
+    if (editandoEstado) return;
+    var texto = p.estado_texto || "", mio = !!p.yo;
+    et.textContent = ""; et.classList.toggle("vacio", !texto); et.classList.toggle("editable", mio);
+    if (mio) {
+      et.textContent = texto || t("¿Qué estás pensando?");
+      et.setAttribute("role", "button"); et.tabIndex = 0; et.setAttribute("aria-label", t("Editar estado personalizado")); et.setAttribute("data-tooltip", t("Editar estado personalizado"));
+    } else { et.textContent = texto; et.removeAttribute("role"); et.removeAttribute("tabindex"); et.removeAttribute("aria-label"); et.removeAttribute("data-tooltip"); }
+    et.hidden = !(texto || mio);
+    card.classList.toggle("con-pensamiento", !et.hidden);
+  }
+  function editarPensamiento() {
+    var p = perfilActual; if (!p || !p.yo || editandoEstado) return;
+    var et = $("perfil-estado-texto"); editandoEstado = true;
+    var inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 60; inp.className = "perfil-pensamiento-input"; inp.value = p.estado_texto || "";
+    inp.placeholder = t("¿Qué estás pensando?"); inp.setAttribute("aria-label", t("Estado personalizado")); inp.autocomplete = "off";
+    et.textContent = ""; et.classList.remove("vacio"); et.classList.add("editando"); et.removeAttribute("tabindex"); et.appendChild(inp);
+    var listo = false;
+    function cerrar(guardar) {
+      if (listo) return; listo = true;
+      var nuevo = inp.value.trim(), igual = nuevo === (p.estado_texto || "");
+      function fin() { editandoEstado = false; et.classList.remove("editando", "guardando"); pintarPensamiento(perfilActual); }
+      if (!guardar || igual) { fin(); return; }
+      et.classList.add("guardando"); inp.disabled = true;
+      A.cambiarEstadoTexto(nuevo).then(function (r) {
+        if (r.ok) { p.estado_texto = r.estado_texto; }
+        else { mostrarMsg(A.textoError(r.error)); }
+        fin();
+      });
+    }
+    inp.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); cerrar(true); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cerrar(false); }
+    });
+    inp.addEventListener("blur", function () { cerrar(true); });
+    inp.focus(); inp.select();
+  }
   function pintarExtras(p) {
     // Banner: imagen, color sólido o degradado (ocupa todo el ancho de la tarjeta)
-    var bn = $("perfil-banner"), clave = typeof p.banner === "string" ? p.banner : "";
+    var bn = $("perfil-banner"), clave = (typeof p.banner === "string" ? p.banner : "") + "|" + (p.banner_pos || "");
     if (clave !== bannerActual) {
       var pb = A.parseBanner(p.banner);
       bn.textContent = ""; bn.style.background = "";
-      if (pb && pb.img) { var im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = pb.img; bn.appendChild(im); }
+      if (pb && pb.img) { var im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = pb.img; im.style.objectPosition = posCss(p.banner_pos); bn.appendChild(im); }
       else if (pb) bn.style.background = pb.fondo;
       bn.hidden = !pb; bannerActual = clave;
     }
     // Estado personalizado (burbuja junto a la foto)
-    var et = $("perfil-estado-texto"); et.textContent = p.estado_texto || ""; et.hidden = !p.estado_texto;
-    document.querySelector(".perfil-card").classList.toggle("con-pensamiento", !!p.estado_texto);
+    pintarPensamiento(p);
     // Cumpleaños (día y mes; el año solo lo ve el dueño en Configuración)
     var cf = $("perfil-cumple-fila");
     if (p.cumple_dia && p.cumple_mes) {
@@ -290,7 +329,7 @@
     tiempo.forEach(function (r) {
       var ico = A.iconoDeRol(r); ico.removeAttribute("title");
       var f = fila(ico, t(r.nombre), r.descripcion ? t(r.descripcion) : "");
-      if (actual && actual.id === r.id) { f.li.classList.add("actual"); var m = document.createElement("span"); m.className = "roles-pag-actual"; m.textContent = t("Actual"); f.titulo.appendChild(m); }
+      if (actual && actual.id === r.id) f.li.classList.add("actual");
       ul.appendChild(f.li);
     });
     var nota = document.createElement("p"); nota.className = "nota"; nota.textContent = t("Cada cuenta tiene solo la insignia más alta que cumple: al llegar al siguiente plazo, mejora y reemplaza a la anterior.");
@@ -352,6 +391,9 @@
     });
     $("perfil-desc-editar").addEventListener("click", function () { abrirEdicionDesc(true); });
     $("perfil-desc-agregar").addEventListener("click", function () { abrirEdicionDesc(true); });
+    var pens = $("perfil-estado-texto");
+    pens.addEventListener("click", function (ev) { if (!ev.target.closest("input")) editarPensamiento(); });
+    pens.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target === pens) { ev.preventDefault(); editarPensamiento(); } });
     $("perfil-desc-cancelar").addEventListener("click", function () { abrirEdicionDesc(false); pintarDescripcion({ yo: true, descripcion: descActual }); });
     $("perfil-desc-input").addEventListener("input", contarDesc);
     $("perfil-desc-form").addEventListener("submit", function (ev) {

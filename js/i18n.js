@@ -308,6 +308,18 @@
  "Lleva 5 años o más en la página.": "Has been on the site for 5 years or more."
 });
 
+  Object.assign(EN, {
+ "¿Qué estás pensando?": "What are you thinking?",
+ "Editar estado personalizado": "Edit custom status",
+ "Estado personalizado": "Custom status",
+ "Posición de la imagen del banner": "Banner image position",
+ "Posición guardada.": "Position saved.",
+ "Arrastra la imagen (o usa las flechas del teclado) para elegir qué parte se ve.": "Drag the image (or use the arrow keys) to choose which part is shown.",
+ "Color sólido": "Solid color",
+ "Aplicar": "Apply",
+ "Ángulo:": "Angle:"
+});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

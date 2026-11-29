@@ -483,30 +483,73 @@
       const f = { estado: $("pf-estado"), cumple: $("pf-cumple"), youtube: $("pf-youtube"), spotify: $("pf-spotify"), roblox: $("pf-roblox") };
       const pm = $("pf-msg"), bm = $("banner-msg"), prev = $("banner-prev"), vacio = $("banner-vacio"), quitar = $("banner-quitar");
       f.cumple.max = new Date().toISOString().slice(0, 10);
-      function pintarBanner(b) {
+      let pos = [50, 50], tPos = null, mod = null;
+      function aplicarPos() { const im = prev.querySelector("img"); if (im) im.style.objectPosition = pos[0] + "% " + pos[1] + "%"; }
+      function pintarBanner(b, p) {
         prev.querySelectorAll("img").forEach((x) => x.remove());
         prev.style.background = "";
-        const pb = Auth.parseBanner(b);
-        if (pb && pb.img) { const im = document.createElement("img"); im.alt = ""; im.src = pb.img; prev.appendChild(im); }
+        const pb = Auth.parseBanner(b), m = /^(\d{1,3}) (\d{1,3})$/.exec(p || "");
+        pos = m ? [Number(m[1]), Number(m[2])] : [50, 50];
+        if (pb && pb.img) { const im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = pb.img; prev.appendChild(im); aplicarPos(); }
         else if (pb) prev.style.background = pb.fondo;
+        const img = !!(pb && pb.img);
+        prev.classList.toggle("movible", img); prev.tabIndex = img ? 0 : -1;
+        if (img) { prev.setAttribute("role", "group"); prev.setAttribute("aria-label", T("Posición de la imagen del banner")); } else { prev.removeAttribute("role"); prev.removeAttribute("aria-label"); }
+        $("banner-pos-ayuda").hidden = !img;
         vacio.hidden = !!pb; quitar.hidden = !pb;
       }
+      function guardarPos() {
+        clearTimeout(tPos);
+        tPos = setTimeout(async () => {
+          const r = await Auth.cambiarBannerPos(pos[0], pos[1]);
+          bm.classList.remove("ok"); bm.textContent = "";
+          if (!r.ok) bm.textContent = Auth.textoError(r.error); else { bm.classList.add("ok"); bm.textContent = T("Posición guardada."); }
+        }, 450);
+      }
+      // Arrastrar la imagen para elegir qué parte se ve
+      prev.addEventListener("pointerdown", (e) => {
+        const im = prev.querySelector("img"); if (!im || e.button) return;
+        e.preventDefault(); prev.setPointerCapture(e.pointerId); prev.classList.add("arrastrando");
+        const bw = prev.clientWidth, bh = prev.clientHeight, s = Math.max(bw / im.naturalWidth, bh / im.naturalHeight);
+        const ox = im.naturalWidth * s - bw, oy = im.naturalHeight * s - bh, x0 = e.clientX, y0 = e.clientY, p0 = pos.slice();
+        const mueve = (ev) => {
+          pos = [ox > 1 ? Math.max(0, Math.min(100, p0[0] - (ev.clientX - x0) / ox * 100)) : 50, oy > 1 ? Math.max(0, Math.min(100, p0[1] - (ev.clientY - y0) / oy * 100)) : 50].map(Math.round);
+          aplicarPos();
+        };
+        const suelta = () => { prev.removeEventListener("pointermove", mueve); prev.removeEventListener("pointerup", suelta); prev.removeEventListener("pointercancel", suelta); prev.classList.remove("arrastrando"); guardarPos(); };
+        prev.addEventListener("pointermove", mueve); prev.addEventListener("pointerup", suelta); prev.addEventListener("pointercancel", suelta);
+      });
+      prev.addEventListener("keydown", (e) => {
+        if (!prev.querySelector("img")) return;
+        const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key]; if (!d) return;
+        e.preventDefault(); pos = [Math.max(0, Math.min(100, pos[0] + d[0])), Math.max(0, Math.min(100, pos[1] + d[1]))]; aplicarPos(); guardarPos();
+      });
       const bc1 = window.SelectorColor.crear("#0078d4", "Primer color", () => {});
       const bc2 = window.SelectorColor.crear("#00b7c3", "Segundo color", () => {});
       $("banner-c1-sel").replaceWith(bc1); $("banner-c2-sel").replaceWith(bc2);
-      async function aplicarBanner(valor, ok) {
+      // «Color sólido» y «Degradado» abren su selector de colores debajo
+      const panel = $("banner-panel"), bS = $("banner-solido"), bD = $("banner-degradado");
+      function abrirPanel(m) {
+        mod = mod === m ? null : m;
+        panel.hidden = !mod;
+        bS.setAttribute("aria-expanded", String(mod === "solido")); bD.setAttribute("aria-expanded", String(mod === "degradado"));
+        bS.classList.toggle("activo", mod === "solido"); bD.classList.toggle("activo", mod === "degradado");
+        bc2.hidden = mod !== "degradado"; $("banner-ang-caja").hidden = mod !== "degradado";
+      }
+      bS.addEventListener("click", () => abrirPanel("solido")); bD.addEventListener("click", () => abrirPanel("degradado"));
+      $("banner-aplicar").addEventListener("click", async () => {
+        if (!mod) return;
         bm.classList.remove("ok"); bm.textContent = "";
+        const valor = mod === "solido" ? "solido:" + bc1.valor : "degradado:" + bc1.valor + ":" + bc2.valor + ":" + $("banner-ang").value;
         const r = await Auth.cambiarBannerColor(valor);
         if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
-        pintarBanner(r.banner); bm.classList.add("ok"); bm.textContent = T(ok);
-      }
-      $("banner-solido").addEventListener("click", () => aplicarBanner("solido:" + bc1.valor, "Banner actualizado."));
-      $("banner-degradado").addEventListener("click", () => aplicarBanner("degradado:" + bc1.valor + ":" + bc2.valor + ":" + $("banner-ang").value, "Banner actualizado."));
+        pintarBanner(r.banner, null); bm.classList.add("ok"); bm.textContent = T("Banner actualizado.");
+      });
       Auth.miPerfilExtra().then((r) => {
         if (!r.ok) return;
         f.estado.value = r.estado_texto || ""; f.cumple.value = r.cumple || "";
         f.youtube.value = r.link_youtube || ""; f.spotify.value = r.link_spotify || ""; f.roblox.value = r.link_roblox || "";
-        pintarBanner(r.banner);
+        pintarBanner(r.banner, r.banner_pos);
       });
       $("perfil-form").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -524,13 +567,13 @@
         bm.classList.remove("ok"); bm.textContent = "";
         const r = await Auth.cambiarBanner(a); archivo.value = "";
         if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
-        pintarBanner(r.banner); bm.classList.add("ok"); bm.textContent = T("Banner actualizado.");
+        pintarBanner(r.banner, null); bm.classList.add("ok"); bm.textContent = T("Banner actualizado.");
       });
       quitar.addEventListener("click", async () => {
         bm.classList.remove("ok"); bm.textContent = "";
         const r = await Auth.cambiarBanner(null);
         if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
-        pintarBanner(null); bm.classList.add("ok"); bm.textContent = T("Banner quitado.");
+        pintarBanner(null, null); bm.classList.add("ok"); bm.textContent = T("Banner quitado.");
       });
     })();
 

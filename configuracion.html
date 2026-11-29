@@ -211,24 +211,27 @@
                     <div class="banner-edit">
                       <div class="f-label">Banner del perfil</div>
                       <div class="banner-prev" id="banner-prev"><span class="banner-vacio" id="banner-vacio">Sin banner</span></div>
+                      <p class="f-hint" id="banner-pos-ayuda" hidden>Arrastra la imagen (o usa las flechas del teclado) para elegir qué parte se ve.</p>
                       <div class="banner-botones">
                         <input id="banner-archivo" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true">
                         <button class="btn" id="banner-cambiar" type="button">Elegir imagen</button>
                         <button class="btn secondary" id="banner-quitar" type="button" hidden>Quitar</button>
                       </div>
-                      <p class="f-hint">Se recorta al centro en formato panorámico (4:1). También puedes usar un color o un degradado.</p>
-                      <div class="banner-colores">
-                        <span id="banner-c1-sel"></span>
-                        <span id="banner-c2-sel"></span>
-                        <label class="banner-ang"><span class="f-label">Ángulo:</span>
-                          <select class="f-input" id="banner-ang">
-                            <option value="0">0° (hacia arriba)</option><option value="45">45°</option><option value="90">90° (hacia la derecha)</option><option value="135" selected>135°</option>
-                            <option value="180">180° (hacia abajo)</option><option value="225">225°</option><option value="270">270° (hacia la izquierda)</option><option value="315">315°</option>
-                          </select></label>
-                      </div>
                       <div class="banner-botones">
-                        <button class="btn" id="banner-solido" type="button">Aplicar color</button>
-                        <button class="btn" id="banner-degradado" type="button">Aplicar degradado</button>
+                        <button class="btn secondary" id="banner-solido" type="button" aria-expanded="false" aria-controls="banner-panel">Color sólido</button>
+                        <button class="btn secondary" id="banner-degradado" type="button" aria-expanded="false" aria-controls="banner-panel">Degradado</button>
+                      </div>
+                      <div class="banner-panel" id="banner-panel" hidden>
+                        <div class="banner-colores">
+                          <span id="banner-c1-sel"></span>
+                          <span id="banner-c2-sel"></span>
+                          <label class="banner-ang" id="banner-ang-caja"><span class="f-label">Ángulo:</span>
+                            <select class="f-input" id="banner-ang">
+                              <option value="0">0° (hacia arriba)</option><option value="45">45°</option><option value="90">90° (hacia la derecha)</option><option value="135" selected>135°</option>
+                              <option value="180">180° (hacia abajo)</option><option value="225">225°</option><option value="270">270° (hacia la izquierda)</option><option value="315">315°</option>
+                            </select></label>
+                        </div>
+                        <div class="banner-botones"><button class="btn" id="banner-aplicar" type="button">Aplicar</button></div>
                       </div>
                       <p class="f-error" id="banner-msg" role="status"></p>
                     </div>

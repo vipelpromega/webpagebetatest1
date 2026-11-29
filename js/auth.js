@@ -503,7 +503,7 @@
   function guardarPerfil(o) {
     return conSesion("guardar_perfil", { p_estado_texto: o.estado || "", p_cumple: o.cumple || "", p_youtube: normalizarEnlace(o.youtube), p_spotify: normalizarEnlace(o.spotify), p_roblox: normalizarEnlace(o.roblox) });
   }
-  // Banner: se recorta al centro (4:1) y se reduce en el navegador antes de enviarlo
+  // Banner: se reduce en el navegador (conservando la proporción) antes de enviarlo; la posición se elige después
   function prepararBanner(file) {
     return new Promise(function (res, rej) {
       if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) return rej("imagen_tipo");
@@ -513,11 +513,15 @@
         var img = new Image();
         img.onerror = function () { rej("imagen_tipo"); };
         img.onload = function () {
-          var W = 900, H = 225, c = document.createElement("canvas"); c.width = W; c.height = H;
-          var x = c.getContext("2d"), esc = Math.max(W / img.width, H / img.height), w = img.width * esc, h = img.height * esc;
-          x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
-          var q = 0.85, d;
-          do { d = c.toDataURL("image/jpeg", q); q -= 0.1; } while (d.length > 150000 && q > 0.2);
+          var MW = 1000, MH = 560, d = "", f = Math.min(1, MW / img.width, MH / img.height);
+          for (var intento = 0; intento < 4; intento++) {
+            var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * f)); c.height = Math.max(1, Math.round(img.height * f));
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            var q = 0.85;
+            do { d = c.toDataURL("image/jpeg", q); q -= 0.1; } while (d.length > 150000 && q > 0.4);
+            if (d.length <= 150000) break;
+            f *= 0.8;
+          }
           if (d.length > 150000) rej("banner_formato"); else res(d);
         };
         img.src = fr.result;
@@ -532,6 +536,8 @@
   function bloquear(id, valor) { return conSesion("bloquear", { p_id: id, p_valor: !!valor }); }
   function misBloqueados() { return conSesion("mis_bloqueados", {}); }
   function reportarUsuario(id, motivo, imagenes) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo, p_imagenes: imagenes || [] }); }
+  function cambiarEstadoTexto(texto) { return conSesion("cambiar_estado_texto", { p_texto: texto || "" }); }
+  function cambiarBannerPos(x, y) { return conSesion("cambiar_banner_pos", { p_x: Math.round(x), p_y: Math.round(y) }); }
   function cambiarBannerColor(valor) { return conSesion("cambiar_banner", { p_banner: valor }); }
   // Banner: imagen (data URL) o «solido:#rrggbb» / «degradado:#rrggbb:#rrggbb:ángulo». → { img } | { fondo } | null
   function parseBanner(b) {
@@ -715,6 +721,8 @@
     guardarPerfil: guardarPerfil,
     cambiarBanner: cambiarBanner,
     cambiarBannerColor: cambiarBannerColor,
+    cambiarEstadoTexto: cambiarEstadoTexto,
+    cambiarBannerPos: cambiarBannerPos,
     parseBanner: parseBanner,
     bloquear: bloquear,
     misBloqueados: misBloqueados,

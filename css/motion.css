@@ -143,3 +143,35 @@ progress { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .tarjeta-fondo.saliendo, .modal-fondo.saliendo, .tarjeta-fondo.saliendo .tarjeta-flotante, .modal-fondo.saliendo .modal { animation: none; }
 }
+
+/* ---------- Suavidad general ---------- */
+html { scroll-behavior: smooth; }
+/* Todo lo interactivo cambia de color/fondo con suavidad en vez de saltar */
+a, button, input, select, textarea, summary, [role="button"], .perfil-stat, .perfil-rol-btn, .roles-pag-item, .side-btn, .seg, .f-input {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: .18s; transition-timing-function: var(--ease-out);
+}
+.btn, .gate-btn { transition-property: background-color, border-color, color, box-shadow, opacity, transform; transition-duration: .18s; }
+.btn:not(:active) { transition-duration: .18s, .18s, .18s, .2s, .18s, .35s; }
+/* Lo que aparece al quitar «hidden» entra con un fundido en vez de saltar */
+.perfil-card [id]:not([hidden]):not(input):not(img):not(.perfil-pensamiento),
+.perfil-extra:not([hidden]), #perfil-msg:not([hidden]), #perfil-enlaces:not([hidden]),
+.perfil-roles-fila:not([hidden]), .f-hint:not([hidden]), .nota:not([hidden]) { animation: m-fundido .35s ease both; }
+.perfil-pensamiento:not([hidden]) { animation: m-pensamiento .45s var(--ease-spring) both; }
+@keyframes m-pensamiento { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: none; } }
+/* Imágenes y fotos aparecen con fundido */
+.u-avatar img, .perfil-avatar img, .tarjeta-mini img { animation: m-fundido .4s ease both; }
+/* Tarjeta de insignias al costado: se desliza desde el lado */
+.tarjeta-fondo.lado .tarjeta-flotante { animation: m-lateral .45s var(--ease-out) both; }
+.tarjeta-fondo.lado.saliendo .tarjeta-flotante { animation: m-lateral-sale .24s var(--ease-in) both; }
+@keyframes m-lateral { from { opacity: 0; transform: translateX(-26px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes m-lateral-sale { to { opacity: 0; transform: translateX(-18px) scale(.97); } }
+/* Listas dentro de tarjetas entran en cascada */
+.tarjeta-flotante .roles-pag-lista > li { animation: m-arriba .4s var(--ease-out) both; }
+.tarjeta-flotante .roles-pag-lista > li:nth-child(2) { animation-delay: 50ms; }
+.tarjeta-flotante .roles-pag-lista > li:nth-child(3) { animation-delay: 100ms; }
+.tarjeta-flotante .roles-pag-lista > li:nth-child(4) { animation-delay: 150ms; }
+.tarjeta-flotante .roles-pag-lista > li:nth-child(5) { animation-delay: 200ms; }
+.tarjeta-flotante .roles-pag-lista > li:nth-child(n+6) { animation-delay: 250ms; }
+.subnotif { animation: m-arriba .4s var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

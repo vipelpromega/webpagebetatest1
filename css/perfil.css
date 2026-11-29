@@ -152,3 +152,14 @@ body.pagina-perfil { --content-w: 1040px; }
 .roles-pag-grupo .roles-pag-flecha { width: 18px; height: 18px; flex: none; opacity: .6; }
 .roles-pag-item.actual { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .roles-pag-actual { margin-left: 8px; padding: 1px 8px; font-size: 11px; font-weight: 600; border-radius: 999px; color: var(--accent); border: 1px solid var(--accent); vertical-align: middle; }
+
+/* Burbuja editable */
+.perfil-pensamiento.editable { cursor: text; transition: background .2s, border-color .2s, transform .25s var(--ease-out, ease), box-shadow .2s; }
+.perfil-pensamiento.editable:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.22); }
+.perfil-pensamiento.editable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.perfil-pensamiento.vacio { color: var(--muted); font-style: italic; border-style: dashed; }
+.perfil-pensamiento.editando { border-color: var(--accent); min-width: 200px; }
+.perfil-pensamiento.guardando { opacity: .6; }
+.perfil-pensamiento-input { width: 100%; min-width: 180px; font: inherit; color: inherit; background: transparent; border: 0; outline: 0; padding: 0; }
+.perfil-banner img { animation: m-fundido .5s ease both; }
+.perfil-card.con-pensamiento .perfil-cab { transition: margin-top .3s var(--ease-out, ease); }

@@ -977,6 +977,12 @@ alter table public.usuarios add column if not exists link_youtube text;
 alter table public.usuarios add column if not exists link_spotify text;
 alter table public.usuarios add column if not exists link_roblox  text;
 alter table public.usuarios add column if not exists banner text;
+alter table public.usuarios add column if not exists banner_pos text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'usuarios_banner_pos_check') then
+    alter table public.usuarios add constraint usuarios_banner_pos_check check (banner_pos is null or banner_pos ~ '^(100|[0-9]{1,2}) (100|[0-9]{1,2})$');
+  end if;
+end $$;
 
 -- Banner: misma regla que la foto (PNG/JPEG/WebP en base64, nunca SVG) pero más grande
 create or replace function privado.banner_valido(p text)
@@ -1487,6 +1493,7 @@ begin
       'link_spotify', case when v_miembro then u.link_spotify end,
       'link_roblox',  case when v_miembro then u.link_roblox end,
       'banner',       case when v_miembro then u.banner end,
+      'banner_pos',   case when v_miembro then u.banner_pos end,
       'bloqueado', v_miembro and exists (select 1 from public.bloqueos b where b.de = v.id and b.a = u.id),
       'ver_seguim', privado.ve_seguim(u.id, u.visibilidades_seguim, v.id),
       'amigo', v_miembro and exists (select 1 from public.amistades a where a.usuario = v.id and a.amigo = u.id),
@@ -2354,8 +2361,42 @@ begin
   if not privado.banner_valido(b) then
     return jsonb_build_object('ok', false, 'error', 'banner_formato');
   end if;
-  update public.usuarios set banner = b where id = v.id;
+  update public.usuarios set banner = b, banner_pos = null where id = v.id;
   return jsonb_build_object('ok', true, 'banner', b);
+end $$;
+
+-- Posición de la imagen del banner (0–100 % en horizontal y vertical)
+create or replace function public.cambiar_banner_pos(p_token text, p_x int, p_y int)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; pos text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  if p_x is null or p_y is null or p_x not between 0 and 100 or p_y not between 0 and 100 then
+    return jsonb_build_object('ok', false, 'error', 'banner_pos');
+  end if;
+  pos := p_x || ' ' || p_y;
+  update public.usuarios set banner_pos = pos where id = v.id;
+  return jsonb_build_object('ok', true, 'banner_pos', pos);
+end $$;
+
+-- Cambiar solo el estado personalizado (desde la burbuja del perfil)
+create or replace function public.cambiar_estado_texto(p_token text, p_texto text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then
+    return jsonb_build_object('ok', false, 'error', 'sesion');
+  end if;
+  t := btrim(regexp_replace(coalesce(p_texto, ''), '[\x00-\x1F\x7F]', '', 'g'));
+  if char_length(t) > 60 then
+    return jsonb_build_object('ok', false, 'error', 'estado_largo');
+  end if;
+  update public.usuarios set estado_texto = nullif(t, '') where id = v.id;
+  return jsonb_build_object('ok', true, 'estado_texto', nullif(t, ''));
 end $$;
 
 -- Datos propios del perfil ampliado (para el formulario de Configuración)
@@ -2368,7 +2409,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'sesion');
   end if;
   return jsonb_build_object('ok', true, 'estado_texto', v.estado_texto, 'cumple', to_char(v.cumple, 'YYYY-MM-DD'),
-    'link_youtube', v.link_youtube, 'link_spotify', v.link_spotify, 'link_roblox', v.link_roblox, 'banner', v.banner);
+    'link_youtube', v.link_youtube, 'link_spotify', v.link_spotify, 'link_roblox', v.link_roblox, 'banner', v.banner, 'banner_pos', v.banner_pos);
 end $$;
 
 -- Bloquear / desbloquear
@@ -2675,6 +2716,8 @@ end $$;
 
 revoke all on function public.guardar_perfil(text, text, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
+revoke all on function public.cambiar_banner_pos(text, int, int) from public, anon, authenticated;
+revoke all on function public.cambiar_estado_texto(text, text) from public, anon, authenticated;
 revoke all on function public.mi_perfil_extra(text) from public, anon, authenticated;
 revoke all on function public.bloquear(text, uuid, boolean) from public, anon, authenticated;
 revoke all on function public.mis_bloqueados(text) from public, anon, authenticated;
@@ -2694,6 +2737,8 @@ revoke all on function privado.enlace_valido(text, text) from public, anon, auth
 revoke all on function privado.texto_solicitud(text) from public, anon, authenticated;
 grant execute on function public.guardar_perfil(text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.cambiar_banner(text, text) to anon, authenticated;
+grant execute on function public.cambiar_banner_pos(text, int, int) to anon, authenticated;
+grant execute on function public.cambiar_estado_texto(text, text) to anon, authenticated;
 grant execute on function public.mi_perfil_extra(text) to anon, authenticated;
 grant execute on function public.bloquear(text, uuid, boolean) to anon, authenticated;
 grant execute on function public.mis_bloqueados(text) to anon, authenticated;
