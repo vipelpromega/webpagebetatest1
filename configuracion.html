@@ -216,7 +216,20 @@
                         <button class="btn" id="banner-cambiar" type="button">Elegir imagen</button>
                         <button class="btn secondary" id="banner-quitar" type="button" hidden>Quitar</button>
                       </div>
-                      <p class="f-hint">Se recorta al centro en formato panorámico (4:1).</p>
+                      <p class="f-hint">Se recorta al centro en formato panorámico (4:1). También puedes usar un color o un degradado.</p>
+                      <div class="banner-colores">
+                        <span id="banner-c1-sel"></span>
+                        <span id="banner-c2-sel"></span>
+                        <label class="banner-ang"><span class="f-label">Ángulo:</span>
+                          <select class="f-input" id="banner-ang">
+                            <option value="0">0° (hacia arriba)</option><option value="45">45°</option><option value="90">90° (hacia la derecha)</option><option value="135" selected>135°</option>
+                            <option value="180">180° (hacia abajo)</option><option value="225">225°</option><option value="270">270° (hacia la izquierda)</option><option value="315">315°</option>
+                          </select></label>
+                      </div>
+                      <div class="banner-botones">
+                        <button class="btn" id="banner-solido" type="button">Aplicar color</button>
+                        <button class="btn" id="banner-degradado" type="button">Aplicar degradado</button>
+                      </div>
                       <p class="f-error" id="banner-msg" role="status"></p>
                     </div>
                     <form class="clave-form perfil-form" id="perfil-form" novalidate autocomplete="off">

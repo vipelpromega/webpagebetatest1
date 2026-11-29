@@ -946,7 +946,8 @@ on conflict (id) do nothing;
 create or replace function privado.roles_de(p_uid uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'nombre', r.nombre, 'descripcion', r.descripcion,
-           'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo, 'insignia', r.dias_antiguedad is not null)
+           'prioridad', r.prioridad, 'forma', r.forma, 'simbolo', r.simbolo, 'c1', r.color1, 'c2', r.color2, 'cs', r.color_simbolo, 'insignia', r.dias_antiguedad is not null,
+           'dias', case when r.dias_antiguedad is not null then (select floor(extract(epoch from (now() - u3.creado)) / 86400)::int from public.usuarios u3 where u3.id = p_uid) end)
            order by r.prioridad, r.id), '[]'::jsonb)
     from public.roles r
    where p_uid is not null and (
@@ -983,6 +984,21 @@ returns boolean language sql immutable set search_path = '' as $$
   select p is null
       or (char_length(p) <= 160000
           and p ~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')
+      -- o un color sólido / degradado: «solido:#rrggbb» o «degradado:#rrggbb:#rrggbb:ángulo»
+      or p ~ '^(solido:#[0-9a-fA-F]{6}|degradado:#[0-9a-fA-F]{6}:#[0-9a-fA-F]{6}:(0|45|90|135|180|225|270|315))$'
+$$;
+
+-- Imágenes adjuntas a una solicitud: lista JSON de hasta p_max imágenes (PNG/JPEG/WebP en base64, nunca SVG)
+create or replace function privado.imagenes_validas(p jsonb, p_max int)
+returns boolean language sql immutable set search_path = '' as $$
+  select p is null or (
+    jsonb_typeof(p) = 'array'
+    and jsonb_array_length(p) <= p_max
+    and not exists (
+      select 1 from jsonb_array_elements(p) e
+       where jsonb_typeof(e) <> 'string'
+          or char_length(e #>> '{}') > 260000
+          or (e #>> '{}') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$'))
 $$;
 
 -- Enlace permitido: solo https y solo el sitio que corresponde ('youtube', 'spotify' o 'roblox'); sin espacios ni comillas
@@ -2415,6 +2431,9 @@ create table if not exists public.solicitudes (
   cerrada_en     timestamptz,
   cerrada_por    uuid
 );
+alter table public.solicitudes add column if not exists imagenes jsonb not null default '[]'::jsonb;
+alter table public.solicitudes add column if not exists correo   text;
+alter table public.solicitudes add column if not exists telefono text;
 create index if not exists solicitudes_idx on public.solicitudes (tipo, estado, creado desc);
 alter table public.solicitudes enable row level security;
 revoke all on table public.solicitudes from public, anon, authenticated;
@@ -2425,7 +2444,8 @@ returns text language sql immutable set search_path = '' as $$
   select nullif(btrim(regexp_replace(coalesce(p, ''), '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '', 'g')), '')
 $$;
 
-create or replace function public.reportar_usuario(p_token text, p_id uuid, p_motivo text)
+drop function if exists public.reportar_usuario(text, uuid, text);
+create or replace function public.reportar_usuario(p_token text, p_id uuid, p_motivo text, p_imagenes jsonb default '[]'::jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v public.usuarios;
@@ -2449,14 +2469,17 @@ begin
   if char_length(t) > 600 then
     return jsonb_build_object('ok', false, 'error', 'larga');
   end if;
+  if not privado.imagenes_validas(coalesce(p_imagenes, '[]'::jsonb), 3) then
+    return jsonb_build_object('ok', false, 'error', 'imagenes');
+  end if;
   if exists (select 1 from public.solicitudes where tipo = 'reporte' and de = v.id and contra = p_id and estado = 'pendiente') then
     return jsonb_build_object('ok', false, 'error', 'ya_reportado');
   end if;
   if (select count(*) from public.solicitudes where tipo = 'reporte' and de = v.id and creado > now() - interval '1 day') >= 5 then
     return jsonb_build_object('ok', false, 'error', 'demasiadas');
   end if;
-  insert into public.solicitudes (tipo, de, contra, de_usuario, contra_usuario, texto, ip)
-  values ('reporte', v.id, u.id, v.usuario, u.usuario, t, privado.ip());
+  insert into public.solicitudes (tipo, de, contra, de_usuario, contra_usuario, texto, ip, imagenes)
+  values ('reporte', v.id, u.id, v.usuario, u.usuario, t, privado.ip(), coalesce(p_imagenes, '[]'::jsonb));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -2510,11 +2533,14 @@ end $$;
 
 -- Recuperación de cuenta: la envía alguien sin sesión. La respuesta es siempre la misma exista o no la cuenta
 -- (no revela qué usuarios existen). Máx. 3 por hora desde la misma IP y una sola pendiente por usuario.
-create or replace function public.solicitar_recuperacion(p_usuario text, p_texto text)
+drop function if exists public.solicitar_recuperacion(text, text);
+create or replace function public.solicitar_recuperacion(p_usuario text, p_texto text, p_correo text default null, p_telefono text default null, p_imagenes jsonb default '[]'::jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   n   text := lower(btrim(coalesce(p_usuario, '')));
   t   text := privado.texto_solicitud(p_texto);
+  c   text := nullif(btrim(coalesce(p_correo, '')), '');
+  f   text := nullif(btrim(coalesce(p_telefono, '')), '');
   v_ip text := privado.ip();
   u   uuid;
 begin
@@ -2528,6 +2554,15 @@ begin
   if char_length(t) > 600 then
     return jsonb_build_object('ok', false, 'error', 'larga');
   end if;
+  if c is null or char_length(c) > 120 or c !~ '^[^@\s<>"'']+@[^@\s<>"'']+\.[^@\s<>"'']+$' then
+    return jsonb_build_object('ok', false, 'error', 'correo');
+  end if;
+  if f is null or f !~ '^\+?[0-9 ()-]{6,24}$' or char_length(regexp_replace(f, '\D', '', 'g')) < 6 then
+    return jsonb_build_object('ok', false, 'error', 'telefono');
+  end if;
+  if not privado.imagenes_validas(coalesce(p_imagenes, '[]'::jsonb), 3) then
+    return jsonb_build_object('ok', false, 'error', 'imagenes');
+  end if;
   if (select count(*) from public.solicitudes where tipo = 'recuperacion' and ip = v_ip and creado > now() - interval '1 hour') >= 3 then
     return jsonb_build_object('ok', false, 'error', 'demasiadas');
   end if;
@@ -2535,7 +2570,8 @@ begin
     return jsonb_build_object('ok', true);                      -- ya hay una pendiente: no se duplica
   end if;
   select id into u from public.usuarios where usuario = n;
-  insert into public.solicitudes (tipo, de, de_usuario, usuario_txt, texto, ip) values ('recuperacion', u, null, n, t, v_ip);
+  insert into public.solicitudes (tipo, de, de_usuario, usuario_txt, texto, ip, correo, telefono, imagenes)
+  values ('recuperacion', u, null, n, t, v_ip, c, f, coalesce(p_imagenes, '[]'::jsonb));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -2557,7 +2593,7 @@ begin
                'id', s.id, 'tipo', s.tipo, 'estado', s.estado, 'texto', s.texto, 'creado', s.creado, 'cerrada_en', s.cerrada_en,
                'de_usuario', coalesce(s.de_usuario, s.usuario_txt), 'de_nombre', x.nombre, 'de_existe', x.id is not null,
                'contra_usuario', s.contra_usuario, 'contra_nombre', y.nombre, 'contra_existe', y.id is not null,
-               'ip', s.ip) order by s.creado desc)
+               'ip', s.ip, 'correo', s.correo, 'telefono', s.telefono, 'n_imagenes', jsonb_array_length(s.imagenes)) order by s.creado desc)
         from (select * from public.solicitudes q
                where (p_tipo is null or q.tipo = p_tipo)
                  and case when p_estado = 'pendiente' then q.estado = 'pendiente'
@@ -2565,6 +2601,23 @@ begin
                order by q.creado desc limit greatest(least(coalesce(p_limite, 100), 300), 1)) s
         left join public.usuarios x on x.id = s.de
         left join public.usuarios y on y.id = s.contra), '[]'::jsonb));
+end $$;
+
+-- Imágenes adjuntas de una solicitud (se piden aparte para que la lista sea ligera)
+create or replace function public.admin_imagenes_solicitud(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := privado.admin_id();
+  v jsonb;
+begin
+  if v_admin is null then
+    return jsonb_build_object('ok', false, 'error', 'no_autorizado');
+  end if;
+  select imagenes into v from public.solicitudes where id = p_id;
+  if v is null then
+    return jsonb_build_object('ok', false, 'error', 'no_existe');
+  end if;
+  return jsonb_build_object('ok', true, 'imagenes', v);
 end $$;
 
 create or replace function public.admin_cerrar_solicitud(p_id uuid, p_estado text)
@@ -2625,13 +2678,15 @@ revoke all on function public.cambiar_banner(text, text) from public, anon, auth
 revoke all on function public.mi_perfil_extra(text) from public, anon, authenticated;
 revoke all on function public.bloquear(text, uuid, boolean) from public, anon, authenticated;
 revoke all on function public.mis_bloqueados(text) from public, anon, authenticated;
-revoke all on function public.reportar_usuario(text, uuid, text) from public, anon, authenticated;
+revoke all on function public.reportar_usuario(text, uuid, text, jsonb) from public, anon, authenticated;
 revoke all on function public.solicitar_eliminacion(text, text) from public, anon, authenticated;
 revoke all on function public.mi_solicitud_eliminacion(text) from public, anon, authenticated;
 revoke all on function public.cancelar_eliminacion(text) from public, anon, authenticated;
-revoke all on function public.solicitar_recuperacion(text, text) from public, anon, authenticated;
+revoke all on function public.solicitar_recuperacion(text, text, text, text, jsonb) from public, anon, authenticated;
 revoke all on function public.admin_listar_solicitudes(text, text, int) from public, anon, authenticated;
 revoke all on function public.admin_cerrar_solicitud(uuid, text) from public, anon, authenticated;
+revoke all on function public.admin_imagenes_solicitud(uuid) from public, anon, authenticated;
+revoke all on function privado.imagenes_validas(jsonb, int) from public, anon, authenticated;
 revoke all on function public.admin_eliminar_cuenta(uuid, text) from public, anon, authenticated;
 revoke all on function privado.registrar_dispositivo(uuid) from public, anon, authenticated;
 revoke all on function privado.banner_valido(text) from public, anon, authenticated;
@@ -2642,13 +2697,14 @@ grant execute on function public.cambiar_banner(text, text) to anon, authenticat
 grant execute on function public.mi_perfil_extra(text) to anon, authenticated;
 grant execute on function public.bloquear(text, uuid, boolean) to anon, authenticated;
 grant execute on function public.mis_bloqueados(text) to anon, authenticated;
-grant execute on function public.reportar_usuario(text, uuid, text) to anon, authenticated;
+grant execute on function public.reportar_usuario(text, uuid, text, jsonb) to anon, authenticated;
 grant execute on function public.solicitar_eliminacion(text, text) to anon, authenticated;
 grant execute on function public.mi_solicitud_eliminacion(text) to anon, authenticated;
 grant execute on function public.cancelar_eliminacion(text) to anon, authenticated;
-grant execute on function public.solicitar_recuperacion(text, text) to anon, authenticated;
+grant execute on function public.solicitar_recuperacion(text, text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.admin_listar_solicitudes(text, text, int) to authenticated;
 grant execute on function public.admin_cerrar_solicitud(uuid, text) to authenticated;
+grant execute on function public.admin_imagenes_solicitud(uuid) to authenticated;
 grant execute on function public.admin_eliminar_cuenta(uuid, text) to authenticated;
 
 revoke all on function public.verificar_codigo(text)               from public, anon, authenticated;

@@ -84,7 +84,7 @@
     if (p.bloqueado) [b, ba, br, bm, bmr].forEach(function (x) { x.hidden = true; });
   }
   var RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
-  var bannerActual = null;
+  var bannerActual = "";
   var SITIOS = [
     { k: "link_youtube", n: "YouTube", re: /^https:\/\/([a-z0-9-]+\.)?(youtube\.com|youtu\.be)(\/|$)[^\s<>"']*$/i,
       i: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg>' },
@@ -93,18 +93,20 @@
     { k: "link_roblox", n: "Roblox", re: /^https:\/\/([a-z0-9-]+\.)?roblox\.com(\/|$)[^\s<>"']*$/i,
       i: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5" transform="rotate(15 12 12)"/><rect x="10.3" y="10.3" width="3.4" height="3.4" transform="rotate(15 12 12)"/></svg>' }
   ];
+  var perfilActual = null;
   function pintarExtras(p) {
-    // Banner
-    var src = typeof p.banner === "string" && RE_IMG.test(p.banner) ? p.banner : null;
-    var bn = $("perfil-banner");
-    if (src !== bannerActual) {
-      bn.textContent = "";
-      if (src) { var im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = src; bn.appendChild(im); }
-      bannerActual = src;
+    // Banner: imagen, color sólido o degradado (ocupa todo el ancho de la tarjeta)
+    var bn = $("perfil-banner"), clave = typeof p.banner === "string" ? p.banner : "";
+    if (clave !== bannerActual) {
+      var pb = A.parseBanner(p.banner);
+      bn.textContent = ""; bn.style.background = "";
+      if (pb && pb.img) { var im = document.createElement("img"); im.alt = ""; im.draggable = false; im.src = pb.img; bn.appendChild(im); }
+      else if (pb) bn.style.background = pb.fondo;
+      bn.hidden = !pb; bannerActual = clave;
     }
-    bn.hidden = !src;
-    // Estado personalizado
+    // Estado personalizado (burbuja junto a la foto)
     var et = $("perfil-estado-texto"); et.textContent = p.estado_texto || ""; et.hidden = !p.estado_texto;
+    document.querySelector(".perfil-card").classList.toggle("con-pensamiento", !!p.estado_texto);
     // Cumpleaños (día y mes; el año solo lo ve el dueño en Configuración)
     var cf = $("perfil-cumple-fila");
     if (p.cumple_dia && p.cumple_mes) {
@@ -124,7 +126,7 @@
     caja.hidden = !caja.children.length;
   }
   function pintar(r) {
-    var p = r.perfil; idPerfil = p.id; nombrePerfil = p.nombre;
+    var p = r.perfil; idPerfil = p.id; nombrePerfil = p.nombre; perfilActual = p;
     $("perfil-cab").hidden = false;
     pintarExtras(p);
     var firma = [p.nombre, p.avatar ? p.avatar.length : 0, p.usuario].join("|");
@@ -161,7 +163,8 @@
     if (!roles.length) { fila.hidden = true; $("perfil-roles-btn").setAttribute("aria-expanded", "false"); }
     roles.forEach(function (r) {
       var a = document.createElement("span"); a.className = "perfil-rol-btn"; a.tabIndex = 0;
-      a.setAttribute("data-tooltip", t(r.nombre)); a.setAttribute("aria-label", t(r.nombre)); a.setAttribute("role", "listitem");
+      var tip = t(r.nombre); if (r.insignia && typeof r.dias === "number") tip += " · " + t("cuenta de") + " " + r.dias + " " + t(r.dias === 1 ? "día" : "días");
+      a.setAttribute("data-tooltip", tip); a.setAttribute("aria-label", tip); a.setAttribute("role", "listitem");
       var ico = A.iconoDeRol(r); ico.removeAttribute("title"); ico.removeAttribute("role"); ico.removeAttribute("aria-label");
       a.appendChild(ico); fila.appendChild(a);
     });
@@ -227,33 +230,81 @@
     });
   }
   // Tarjeta flotante que explica qué es cada rol (lee la lista actual del servidor)
+  var DIAS_INSIGNIA = { "ant-1d": 1, "ant-1m": 30, "ant-3m": 90, "ant-6m": 180, "ant-1a": 365, "ant-3a": 1095, "ant-5a": 1825 };
+  var RELOJ = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  var FLECHA = '<svg class="roles-pag-flecha" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  function fila(ico, nombre, desc) {
+    var li = document.createElement("li"); li.className = "roles-pag-item";
+    var tx = document.createElement("div"); tx.className = "roles-pag-texto";
+    var n = document.createElement("h3"); n.textContent = nombre; tx.appendChild(n);
+    if (desc) { var d = document.createElement("p"); d.textContent = desc; tx.appendChild(d); }
+    li.append(ico, tx);
+    return { li: li, titulo: n };
+  }
   function abrirAyudaRoles() {
     var cont = document.createElement("div");
     var vacio = document.createElement("p"); vacio.className = "nota"; vacio.textContent = t("Cargando…");
     var ul = document.createElement("ul"); ul.className = "roles-pag-lista";
     var cerrar = document.createElement("button"); cerrar.type = "button"; cerrar.className = "btn secondary"; cerrar.textContent = t("Cerrar");
-    var fila = document.createElement("div"); fila.className = "clave-botones"; fila.appendChild(cerrar);
+    var fb = document.createElement("div"); fb.className = "clave-botones"; fb.appendChild(cerrar);
     var nota = document.createElement("p"); nota.className = "nota"; nota.textContent = t("Si una cuenta tiene varios roles, junto al nombre se muestra el de mayor prioridad (el número más bajo). En su perfil se ven todos.");
-    var nota2 = document.createElement("p"); nota2.className = "nota"; nota2.textContent = t("Las insignias de antigüedad se consiguen solas con el tiempo: al cumplir el siguiente plazo, la insignia mejora y reemplaza a la anterior.");
-    cont.append(vacio, ul, nota, nota2, fila);
-    var tj = window.Tarjeta.abrir(t("¿Qué son los roles?"), cont, cerrar);
+    cont.append(vacio, ul, nota, fb);
+    var tj2 = null;
+    var tj = window.Tarjeta.abrir(t("¿Qué son los roles?"), cont, cerrar, function () { if (tj2) tj2.cerrar(); });
     cerrar.addEventListener("click", tj.cerrar);
     A.todosRoles().then(function (roles) {
       vacio.hidden = true;
-      roles.forEach(function (r) {
-        var li = document.createElement("li"); li.className = "roles-pag-item";
+      roles.filter(function (r) { return !r.insignia; }).forEach(function (r) {
         var ico = A.iconoDeRol(r); ico.removeAttribute("title");
-        var tx = document.createElement("div"); tx.className = "roles-pag-texto";
-        var n = document.createElement("h3"); n.textContent = t(r.nombre); tx.appendChild(n);
-        if (r.descripcion) { var d = document.createElement("p"); d.textContent = t(r.descripcion); tx.appendChild(d); }
-        li.append(ico, tx); ul.appendChild(li);
+        ul.appendChild(fila(ico, t(r.nombre), r.descripcion ? t(r.descripcion) : "").li);
+      });
+      var tiempo = roles.filter(function (r) { return r.insignia; }).sort(function (a, b) { return (DIAS_INSIGNIA[a.id] || 0) - (DIAS_INSIGNIA[b.id] || 0); });
+      if (!tiempo.length) return;
+      // Todas las insignias de antigüedad van en una sola entrada; al tocarla se abre otra tarjeta al costado
+      var li = document.createElement("li");
+      var b = document.createElement("button"); b.type = "button"; b.className = "roles-pag-item roles-pag-grupo"; b.setAttribute("aria-haspopup", "dialog");
+      var ic = document.createElement("span"); ic.className = "perfil-grupo-ico"; ic.innerHTML = RELOJ;
+      var tx = document.createElement("div"); tx.className = "roles-pag-texto";
+      var h = document.createElement("h3"); h.textContent = t("De tiempo");
+      var d = document.createElement("p"); d.textContent = t("Insignias que se consiguen con la antigüedad de la cuenta");
+      tx.append(h, d); b.append(ic, tx); b.insertAdjacentHTML("beforeend", FLECHA); li.appendChild(b); ul.appendChild(li);
+      b.addEventListener("click", function () {
+        if (tj2 && tj2.nodo.isConnected && !tj2.nodo.closest(".saliendo")) { tj2.cerrar(); tj2 = null; return; }
+        tj2 = abrirTiempo(tiempo, tj);
       });
     });
+  }
+  // Tarjeta «De tiempo»: edad de la cuenta y las insignias por antigüedad
+  function abrirTiempo(tiempo, junto) {
+    var cont = document.createElement("div");
+    var dias = perfilActual && perfilActual.desde ? Math.max(0, Math.floor((Date.now() - new Date(perfilActual.desde).getTime()) / 864e5)) : null;
+    var actual = null, siguiente = null;
+    tiempo.forEach(function (r) { var k = DIAS_INSIGNIA[r.id] || 0; if (dias !== null && k <= dias) actual = r; else if (!siguiente && dias !== null) siguiente = r; });
+    if (dias !== null) {
+      var info = document.createElement("p"); info.className = "nota";
+      info.textContent = t("Esta cuenta tiene") + " " + dias + " " + t(dias === 1 ? "día" : "días") + ". " +
+        (siguiente ? t("Próxima insignia:") + " " + t(siguiente.nombre) + " (" + t("faltan") + " " + ((DIAS_INSIGNIA[siguiente.id] || 0) - dias) + " " + t((DIAS_INSIGNIA[siguiente.id] || 0) - dias === 1 ? "día" : "días") + ")." : t("Ya tiene la insignia más alta."));
+      cont.appendChild(info);
+    }
+    var ul = document.createElement("ul"); ul.className = "roles-pag-lista";
+    tiempo.forEach(function (r) {
+      var ico = A.iconoDeRol(r); ico.removeAttribute("title");
+      var f = fila(ico, t(r.nombre), r.descripcion ? t(r.descripcion) : "");
+      if (actual && actual.id === r.id) { f.li.classList.add("actual"); var m = document.createElement("span"); m.className = "roles-pag-actual"; m.textContent = t("Actual"); f.titulo.appendChild(m); }
+      ul.appendChild(f.li);
+    });
+    var nota = document.createElement("p"); nota.className = "nota"; nota.textContent = t("Cada cuenta tiene solo la insignia más alta que cumple: al llegar al siguiente plazo, mejora y reemplaza a la anterior.");
+    var cerrar = document.createElement("button"); cerrar.type = "button"; cerrar.className = "btn secondary"; cerrar.textContent = t("Cerrar");
+    var fb = document.createElement("div"); fb.className = "clave-botones"; fb.appendChild(cerrar);
+    cont.append(ul, nota, fb);
+    var tj = window.Tarjeta.abrir(t("De tiempo"), cont, cerrar, null, { junto: junto });
+    cerrar.addEventListener("click", tj.cerrar);
+    return tj;
   }
   function cargar() {
     return A.perfilUsuario(id).then(function (r) {
       if (!r.ok) {
-        $("perfil-banner").hidden = true; bannerActual = null; $("perfil-enlaces").hidden = true; $("perfil-bloquear").hidden = true; $("perfil-reportar").hidden = true;
+        $("perfil-banner").hidden = true; bannerActual = ""; $("perfil-enlaces").hidden = true; $("perfil-bloquear").hidden = true; $("perfil-reportar").hidden = true;
         $("perfil-cab").hidden = true; $("perfil-extra").hidden = true; $("perfil-editar").hidden = true; $("perfil-seguir").hidden = true; $("perfil-amigo").hidden = true; $("perfil-mejor").hidden = true; $("perfil-rechazar").hidden = true; $("perfil-rechazar-mejor").hidden = true;
         mostrarMsg(r.error === "no_existe" ? t("Este perfil no existe o no está disponible.") : t("No se pudo cargar el perfil."));
         return;
@@ -344,9 +395,11 @@
       window.Tarjeta.formulario({
         titulo: t("Reportar a") + " " + nombrePerfil,
         descripcion: "Cuéntale a los administradores qué pasó. Revisarán tu reporte; la otra persona no sabrá que fuiste tú.",
-        campos: [{ id: "reporte", etiqueta: "Motivo:", tipo: "textarea", max: 600, placeholder: "Describe el problema" }],
+        campos: [
+          { id: "reporte", etiqueta: "Motivo:", tipo: "textarea", max: 600, placeholder: "Describe el problema", requerido: true },
+          { id: "reporte-img", etiqueta: "Imágenes (opcional):", tipo: "imagenes", max: 3 }],
         boton: "Enviar reporte",
-        enviar: function (v) { return A.reportarUsuario(quien, v.reporte); },
+        enviar: function (v) { return A.reportarUsuario(quien, v.reporte, v["reporte-img"]); },
         errorTexto: A.textoError,
         alOk: function () { A.toast({ icono: A.iconos.ok, tipo: "aviso", ms: 4000, texto: t("Reporte enviado. Gracias por avisar.") }); }
       });

@@ -307,3 +307,5 @@
 .perfil-form { display: flex; flex-direction: column; gap: 10px; }
 .perfil-form[hidden] { display: none; }
 .vis-card .nota[hidden], .vis-card .btn[hidden], .setting-control .btn[hidden] { display: none; }
+.banner-colores { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.banner-ang { display: flex; flex-direction: column; gap: 4px; }

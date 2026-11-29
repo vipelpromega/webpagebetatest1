@@ -266,6 +266,48 @@
  "Desbloquear": "Unblock"
 });
 
+  Object.assign(EN, {
+ "Correo electrónico (obligatorio):": "Email (required):",
+ "Nombre de usuario (obligatorio):": "Username (required):",
+ "Número de teléfono (obligatorio):": "Phone number (required):",
+ "¿No puedes entrar? Cuéntale a un administrador qué pasó. Revisará tu solicitud y se pondrá en contacto contigo por tu correo o teléfono (los dos son obligatorios).": "Can't sign in? Tell an administrator what happened. They will review your request and contact you by email or phone (both are required).",
+ "Imágenes (opcional):": "Images (optional):",
+ "Adjuntar imágenes": "Attach images",
+ "Imagen adjunta": "Attached image",
+ "Quitar imagen": "Remove image",
+ "Alguna imagen no se pudo usar (usa PNG, JPG o WebP).": "Some image could not be used (use PNG, JPG or WebP).",
+ "Espera a que terminen de cargar las imágenes.": "Wait for the images to finish loading.",
+ "Completa los campos obligatorios.": "Fill in the required fields.",
+ "Escribe un correo electrónico válido.": "Enter a valid email address.",
+ "Escribe un número de teléfono válido (solo números, puede empezar con +).": "Enter a valid phone number (digits only, may start with +).",
+ "Las imágenes no son válidas (máx. 3, PNG, JPG o WebP).": "The images are not valid (max. 3, PNG, JPG or WebP).",
+ "De tiempo": "Time-based",
+ "Insignias que se consiguen con la antigüedad de la cuenta": "Badges earned with the age of the account",
+ "Esta cuenta tiene": "This account has existed for",
+ "día": "day",
+ "días": "days",
+ "Próxima insignia:": "Next badge:",
+ "faltan": "in",
+ "Ya tiene la insignia más alta.": "It already has the highest badge.",
+ "Actual": "Current",
+ "cuenta de": "account of",
+ "Cada cuenta tiene solo la insignia más alta que cumple: al llegar al siguiente plazo, mejora y reemplaza a la anterior.": "Each account has only the highest badge it qualifies for: when it reaches the next milestone, it upgrades and replaces the previous one.",
+ "1 día": "1 day",
+ "1 mes": "1 month",
+ "3 meses": "3 months",
+ "6 meses": "6 months",
+ "1 año": "1 year",
+ "3 años": "3 years",
+ "5 años o más": "5 years or more",
+ "Lleva 1 día en la página.": "Has been on the site for 1 day.",
+ "Lleva 1 mes en la página.": "Has been on the site for 1 month.",
+ "Lleva 3 meses en la página.": "Has been on the site for 3 months.",
+ "Lleva 6 meses en la página.": "Has been on the site for 6 months.",
+ "Lleva 1 año en la página.": "Has been on the site for 1 year.",
+ "Lleva 3 años en la página.": "Has been on the site for 3 years.",
+ "Lleva 5 años o más en la página.": "Has been on the site for 5 years or more."
+});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

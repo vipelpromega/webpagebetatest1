@@ -1,5 +1,6 @@
 /* ---------- Página de perfil ---------- */
-.perfil-card { max-width: 640px; }
+body.pagina-perfil { --content-w: 1040px; }
+.perfil-card { max-width: none; }
 .perfil-cab { display: flex; align-items: center; gap: 20px; margin-bottom: 1rem; }
 .perfil-foto { width: 112px; height: 112px; }
 .perfil-avatar { width: 112px; height: 112px; font-size: 44px; }
@@ -123,11 +124,10 @@
 .roles-pag-texto p { margin: 0; color: var(--muted); font-size: 14px; }
 
 /* ---------- Banner, estado personalizado, enlaces ---------- */
-.perfil-banner { height: 130px; margin-bottom: 1rem; border-radius: var(--radius-sm); overflow: hidden; background: var(--subtle); }
+/* El banner ocupa todo el ancho de la tarjeta, pegado arriba */
+.perfil-banner { height: 180px; margin: -1.25rem -1.5rem 1.25rem; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; overflow: hidden; background: var(--subtle); }
 .perfil-banner[hidden] { display: none; }
 .perfil-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.perfil-estado-texto { margin: 6px 0 0; padding: 4px 10px; display: inline-block; max-width: 100%; font-size: 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--subtle); overflow-wrap: anywhere; }
-.perfil-estado-texto[hidden] { display: none; }
 .perfil-enlaces { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 1rem; }
 .perfil-enlaces[hidden] { display: none; }
 .perfil-enlace { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: inherit; background: var(--subtle); transition: background .15s ease; }
@@ -135,3 +135,20 @@
 .perfil-enlace svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .perfil-enlace[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translate(-50%, 4px); padding: 4px 8px; font-size: 12px; white-space: nowrap; border-radius: 6px; background: var(--flyout); border: 1px solid var(--border); box-shadow: var(--shadow-dialog, 0 4px 14px rgba(0,0,0,.3)); opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease; z-index: 20; }
 .perfil-enlace:hover::after, .perfil-enlace:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
+
+/* Estado personalizado: burbuja de pensamiento arriba a la derecha de la foto */
+.perfil-card.con-pensamiento .perfil-cab { margin-top: 38px; }
+.perfil-pensamiento { position: absolute; left: 92px; top: -44px; z-index: 3; width: max-content; max-width: min(260px, 70vw); padding: 7px 14px; font-size: 14px; line-height: 1.3; text-align: left; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.18); animation: m-entra .25s ease both; }
+.perfil-pensamiento[hidden] { display: none; }
+.perfil-pensamiento::before, .perfil-pensamiento::after { content: ""; position: absolute; background: var(--panel); border: 1px solid var(--border); border-radius: 50%; }
+.perfil-pensamiento::before { width: 11px; height: 11px; left: 4px; bottom: -12px; }
+.perfil-pensamiento::after { width: 6px; height: 6px; left: -6px; bottom: -22px; }
+/* Tarjeta «De tiempo» */
+.roles-pag-grupo { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.roles-pag-grupo:hover { background: var(--subtle-hover, var(--subtle)); }
+.roles-pag-grupo .roles-pag-texto { flex: 1; min-width: 0; }
+.roles-pag-grupo .perfil-grupo-ico { width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
+.roles-pag-grupo svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.roles-pag-grupo .roles-pag-flecha { width: 18px; height: 18px; flex: none; opacity: .6; }
+.roles-pag-item.actual { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.roles-pag-actual { margin-left: 8px; padding: 1px 8px; font-size: 11px; font-weight: 600; border-radius: 999px; color: var(--accent); border: 1px solid var(--accent); vertical-align: middle; }

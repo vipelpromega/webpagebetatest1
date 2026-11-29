@@ -483,13 +483,25 @@
       const f = { estado: $("pf-estado"), cumple: $("pf-cumple"), youtube: $("pf-youtube"), spotify: $("pf-spotify"), roblox: $("pf-roblox") };
       const pm = $("pf-msg"), bm = $("banner-msg"), prev = $("banner-prev"), vacio = $("banner-vacio"), quitar = $("banner-quitar");
       f.cumple.max = new Date().toISOString().slice(0, 10);
-      const RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
       function pintarBanner(b) {
         prev.querySelectorAll("img").forEach((x) => x.remove());
-        const ok = typeof b === "string" && RE_IMG.test(b);
-        if (ok) { const im = document.createElement("img"); im.alt = ""; im.src = b; prev.appendChild(im); }
-        vacio.hidden = ok; quitar.hidden = !ok;
+        prev.style.background = "";
+        const pb = Auth.parseBanner(b);
+        if (pb && pb.img) { const im = document.createElement("img"); im.alt = ""; im.src = pb.img; prev.appendChild(im); }
+        else if (pb) prev.style.background = pb.fondo;
+        vacio.hidden = !!pb; quitar.hidden = !pb;
       }
+      const bc1 = window.SelectorColor.crear("#0078d4", "Primer color", () => {});
+      const bc2 = window.SelectorColor.crear("#00b7c3", "Segundo color", () => {});
+      $("banner-c1-sel").replaceWith(bc1); $("banner-c2-sel").replaceWith(bc2);
+      async function aplicarBanner(valor, ok) {
+        bm.classList.remove("ok"); bm.textContent = "";
+        const r = await Auth.cambiarBannerColor(valor);
+        if (!r.ok) { bm.textContent = Auth.textoError(r.error); return; }
+        pintarBanner(r.banner); bm.classList.add("ok"); bm.textContent = T(ok);
+      }
+      $("banner-solido").addEventListener("click", () => aplicarBanner("solido:" + bc1.valor, "Banner actualizado."));
+      $("banner-degradado").addEventListener("click", () => aplicarBanner("degradado:" + bc1.valor + ":" + bc2.valor + ":" + $("banner-ang").value, "Banner actualizado."));
       Auth.miPerfilExtra().then((r) => {
         if (!r.ok) return;
         f.estado.value = r.estado_texto || ""; f.cumple.value = r.cumple || "";

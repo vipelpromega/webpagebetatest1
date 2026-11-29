@@ -473,6 +473,9 @@
     enlace_spotify: "El enlace de Spotify no es válido (debe ser de spotify.com).",
     enlace_roblox: "El enlace de Roblox no es válido (debe ser de roblox.com).",
     banner_formato: "El banner no es válido o es demasiado grande.",
+    correo: "Escribe un correo electrónico válido.",
+    telefono: "Escribe un número de teléfono válido (solo números, puede empezar con +).",
+    imagenes: "Las imágenes no son válidas (máx. 3, PNG, JPG o WebP).",
     vacio: "Escribe un mensaje.",
     larga: "El mensaje es demasiado largo (máx. 600 caracteres).",
     ya_reportado: "Ya reportaste a este usuario; un administrador lo revisará.",
@@ -528,12 +531,23 @@
   }
   function bloquear(id, valor) { return conSesion("bloquear", { p_id: id, p_valor: !!valor }); }
   function misBloqueados() { return conSesion("mis_bloqueados", {}); }
-  function reportarUsuario(id, motivo) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo }); }
+  function reportarUsuario(id, motivo, imagenes) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo, p_imagenes: imagenes || [] }); }
+  function cambiarBannerColor(valor) { return conSesion("cambiar_banner", { p_banner: valor }); }
+  // Banner: imagen (data URL) o «solido:#rrggbb» / «degradado:#rrggbb:#rrggbb:ángulo». → { img } | { fondo } | null
+  function parseBanner(b) {
+    if (typeof b !== "string") return null;
+    if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/.test(b)) return { img: b };
+    var m = /^solido:(#[0-9a-fA-F]{6})$/.exec(b);
+    if (m) return { fondo: m[1] };
+    m = /^degradado:(#[0-9a-fA-F]{6}):(#[0-9a-fA-F]{6}):(\d{1,3})$/.exec(b);
+    if (m) return { fondo: "linear-gradient(" + (Number(m[3]) % 360) + "deg, " + m[1] + ", " + m[2] + ")" };
+    return null;
+  }
   function solicitarEliminacion(razon) { return conSesion("solicitar_eliminacion", { p_razon: razon }); }
   function miSolicitudEliminacion() { return conSesion("mi_solicitud_eliminacion", {}); }
   function cancelarEliminacion() { return conSesion("cancelar_eliminacion", {}); }
-  function solicitarRecuperacion(usuario, texto) {
-    return rpc("solicitar_recuperacion", { p_usuario: usuario, p_texto: texto }).then(function (r) { return r.ok ? r : { ok: false, error: r.error || "error" }; });
+  function solicitarRecuperacion(usuario, texto, correo, telefono, imagenes) {
+    return rpc("solicitar_recuperacion", { p_usuario: usuario, p_texto: texto, p_correo: correo, p_telefono: telefono, p_imagenes: imagenes || [] }).then(function (r) { return r.ok ? r : { ok: false, error: r.error || "error" }; });
   }
   // Iconos con el estilo de Windows 11 (Fluent): contorno redondeado y de trazo fino
   var ICONOS = {
@@ -700,6 +714,8 @@
     miPerfilExtra: miPerfilExtra,
     guardarPerfil: guardarPerfil,
     cambiarBanner: cambiarBanner,
+    cambiarBannerColor: cambiarBannerColor,
+    parseBanner: parseBanner,
     bloquear: bloquear,
     misBloqueados: misBloqueados,
     reportarUsuario: reportarUsuario,
@@ -993,12 +1009,15 @@
         if (!window.Tarjeta) return;
         window.Tarjeta.formulario({
           titulo: "Recuperación de cuenta",
-          descripcion: "¿No puedes entrar? Cuéntale a un administrador qué pasó. Revisará tu solicitud y se pondrá en contacto contigo.",
+          descripcion: "¿No puedes entrar? Cuéntale a un administrador qué pasó. Revisará tu solicitud y se pondrá en contacto contigo por tu correo o teléfono (los dos son obligatorios).",
           campos: [
-            { id: "rec-usuario", etiqueta: "Nombre de usuario:", tipo: "input", max: 20, valor: lUsuario.input.value.trim() },
-            { id: "rec-texto", etiqueta: "Mensaje:", tipo: "textarea", max: 600, placeholder: "Explica cómo podemos confirmar que la cuenta es tuya" }],
+            { id: "rec-usuario", etiqueta: "Nombre de usuario (obligatorio):", tipo: "input", max: 20, valor: lUsuario.input.value.trim(), requerido: true },
+            { id: "rec-correo", etiqueta: "Correo electrónico (obligatorio):", tipo: "email", max: 120, requerido: true },
+            { id: "rec-tel", etiqueta: "Número de teléfono (obligatorio):", tipo: "tel", max: 24, requerido: true, placeholder: "+51 999 999 999" },
+            { id: "rec-texto", etiqueta: "Mensaje:", tipo: "textarea", max: 600, placeholder: "Explica cómo podemos confirmar que la cuenta es tuya", requerido: true },
+            { id: "rec-img", etiqueta: "Imágenes (opcional):", tipo: "imagenes", max: 3 }],
           boton: "Enviar solicitud",
-          enviar: function (v) { return solicitarRecuperacion(v["rec-usuario"], v["rec-texto"]); },
+          enviar: function (v) { return solicitarRecuperacion(v["rec-usuario"], v["rec-texto"], v["rec-correo"], v["rec-tel"], v["rec-img"]); },
           errorTexto: textoError,
           alOk: function () { toast({ icono: ICONOS.ok, tipo: "aviso", ms: 5000, texto: tr_("Solicitud enviada. Un administrador la revisará.") }); }
         });
