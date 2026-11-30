@@ -67,7 +67,7 @@
         conocidos[m.id] = 1; cola.push(m);
       });
       siguiente();
-      if (st === "usuario") consultarEncuesta();
+      consultarEncuesta();
     }, function () { cargando = false; });
   }
   // Encuestas: a los usuarios con sesión se les ofrece votar en una ventana (una sola vez por encuesta)
@@ -78,12 +78,12 @@
     if (window.Encuestas) return fn();
     var s = document.createElement("script"); s.src = "js/encuestas.js"; s.onload = fn; document.head.appendChild(s);
   }
-  function mostrarEncuesta(p) {
+  function mostrarEncuesta(p, puedeVotar) {
     var raiz = el("div", "msg-global msg-encuesta");
     raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-label", tr("Nueva encuesta"));
     var cab = el("div", "enc-popup-cab");
     cab.appendChild(el("strong", "", tr("Nueva encuesta")));
-    var cerrarBtn = el("button", "btn secondary msg-cerrar", tr("Más tarde")); cerrarBtn.type = "button";
+    var cerrarBtn = el("button", "btn secondary msg-cerrar", tr(puedeVotar ? "Más tarde" : "Cerrar")); cerrarBtn.type = "button";
     cab.appendChild(cerrarBtn);
     var cuerpo = el("div", "enc-popup-cuerpo");
     raiz.append(cab, cuerpo);
@@ -99,7 +99,7 @@
     cerrarBtn.addEventListener("click", cerrar);
     function pintar(q) {
       cuerpo.textContent = "";
-      cuerpo.appendChild(window.Encuestas.tarjeta(q, { puedeVotar: true, compacta: true, alVotar: function (r) {
+      cuerpo.appendChild(window.Encuestas.tarjeta(q, { puedeVotar: puedeVotar, compacta: true, alVotar: function (r) {
         if (!r || !r.ok) return;
         // Tras votar se ven los resultados un momento y se cierra sola
         A.listarEncuestas().then(function (l) {
@@ -111,18 +111,26 @@
       } }));
     }
     pintar(p);
+    // Los invitados solo la ven: se cierra sola
+    if (!puedeVotar) temporizador = setTimeout(cerrar, 8000);
   }
   function consultarEncuesta() {
-    if (A.estado() !== "usuario" || document.hidden || buscandoEnc || actual || cola.length || /anuncios\.html$/.test(location.pathname)) return; // en Anuncios ya se ve la encuesta
+    var st = A.estado();
+    if ((st !== "usuario" && st !== "invitado") || document.hidden || buscandoEnc || actual || cola.length || /anuncios\.html$/.test(location.pathname)) return; // en Anuncios ya se ve la encuesta
     buscandoEnc = true;
-    A.encuestaSinVotar().then(function (r) {
-      if (!r || !r.ok || !r.id || encVistas().indexOf(r.id) >= 0) { buscandoEnc = false; return; }
+    var fin = function () { buscandoEnc = false; };
+    // Usuarios: la última sin votar (3 días). Invitados: las publicadas en los últimos 10 minutos, una vez por navegador
+    var busca = st === "usuario" ? A.encuestaSinVotar() : Promise.resolve({ ok: true, id: null });
+    busca.then(function (r) {
+      if (!r || !r.ok || (st === "usuario" && (!r.id || encVistas().indexOf(r.id) >= 0))) { fin(); return; }
       return A.listarEncuestas().then(function (l) {
-        var p = l.ok && (l.items || []).filter(function (x) { return x.id === r.id; })[0];
-        if (!p || p.mi_voto || !l.puede_votar || actual) { buscandoEnc = false; return; }
-        conEncuestas(function () { buscandoEnc = false; if (!actual) mostrarEncuesta(p); });
+        var items = (l.ok && l.items) || [], p;
+        if (st === "usuario") p = items.filter(function (x) { return x.id === r.id; })[0];
+        else p = items.filter(function (x) { return Date.now() - new Date(x.creado).getTime() < 600000 && encVistas().indexOf(x.id) < 0; })[0];
+        if (!p || (st === "usuario" && (p.mi_voto || !l.puede_votar)) || actual) { fin(); return; }
+        conEncuestas(function () { fin(); if (!actual) mostrarEncuesta(p, st === "usuario"); });
       });
-    }).then(null, function () { buscandoEnc = false; });
+    }).then(null, fin);
   }
   // Punto en «Anuncios» de la barra cuando hay uno que aún no has visto
   var K_ANUNCIOS = "anuncios-visto";
