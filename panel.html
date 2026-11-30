@@ -56,23 +56,27 @@
 
       <div class="panel-rejilla" id="panel-contenido" hidden>
         <section class="card" id="tarjeta-mensajes">
-          <h2>Mensajes</h2>
+          <div class="panel-cab">
+            <h2>Mensajes</h2>
+            <button class="panel-icono" id="mensaje-historial-btn" type="button" aria-haspopup="dialog" aria-label="Enviados recientemente" data-tooltip="Enviados recientemente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg>
+            </button>
+          </div>
           <p class="nota">Escribe un mensaje y envíalo a todos, usuarios e invitados. Aparecerá arriba, en el centro, durante 5 segundos, con tu foto, tu nombre y tu rol.</p>
           <form class="panel-form" id="mensaje-form" novalidate autocomplete="off">
             <label class="f-label" for="mensaje-texto">Mensaje:</label>
-            <div class="f-box"><textarea class="f-input" id="mensaje-texto" rows="4" maxlength="500" placeholder="Escribe el mensaje para todos los usuarios"></textarea></div>
+            <div class="panel-envio">
+              <div class="f-box"><textarea class="f-input" id="mensaje-texto" rows="1" maxlength="500" placeholder="Escribe el mensaje para todos los usuarios"></textarea></div>
+              <button class="panel-icono panel-enviar" id="mensaje-enviar" type="submit" aria-label="Enviar a todos" data-tooltip="Enviar a todos">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5 21 3z"/></svg>
+              </button>
+            </div>
             <div class="panel-campo-pie">
               <p class="f-error" id="mensaje-error" role="alert"></p>
+              <span class="panel-ok" id="mensaje-ok" role="status"></span>
               <span class="panel-contador" id="mensaje-contador" aria-hidden="true">0 / 500</span>
             </div>
-            <div class="panel-botones">
-              <button class="btn" id="mensaje-enviar" type="submit">Enviar a todos</button>
-              <span class="nota" id="mensaje-ok" role="status"></span>
-            </div>
           </form>
-          <h3 class="card-t panel-sub">Enviados recientemente</h3>
-          <p class="nota" id="mensaje-vacio" hidden>Todavía no has enviado mensajes.</p>
-          <ul class="panel-historial" id="mensaje-historial"></ul>
         </section>
       </div>
     </main>

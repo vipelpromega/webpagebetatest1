@@ -74,7 +74,7 @@
     var st = A.estado();
     if (st !== "usuario" && st !== "invitado") return;
     consultar();
-    setInterval(consultar, 10000);
+    setInterval(consultar, 3000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) consultar(); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();

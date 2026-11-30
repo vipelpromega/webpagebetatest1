@@ -30,20 +30,33 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 
 /* ---------- Página «Panel de administración» ---------- */
 .panel-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.panel-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel-cab h2 { margin: 0; }
+#tarjeta-mensajes > .nota { margin-top: 4px; }
 .panel-form { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .panel-form .f-label { margin: 0; font-weight: 600; }
-.panel-form textarea.f-input { height: auto; min-height: 104px; padding: 8px 10px; resize: vertical; line-height: 1.4; }
-.panel-form .f-box { align-items: stretch; }
-.panel-campo-pie { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 16px; }
+.panel-envio { display: flex; align-items: flex-end; gap: 8px; }
+.panel-envio .f-box { flex: 1; min-width: 0; align-items: stretch; }
+/* Una línea que va creciendo según se escribe */
+.panel-form textarea.f-input { height: 32px; min-height: 32px; max-height: 220px; padding: 6px 10px; resize: none; overflow-y: hidden; line-height: 20px; transition: height .12s ease; }
+.panel-icono { flex: none; position: relative; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; color: var(--text); background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); cursor: pointer; transition: background-color .18s, border-color .18s, transform .18s var(--ease-out, ease); }
+.panel-icono:hover { background: var(--subtle-hover, var(--subtle)); border-color: var(--accent); }
+.panel-icono:active { transform: scale(.93); }
+.panel-icono:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel-icono:disabled { opacity: .5; cursor: default; }
+.panel-icono svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.panel-enviar { color: #fff; background: var(--accent); border-color: var(--accent); width: 38px; height: 38px; }
+.panel-enviar:hover { background: var(--accent); filter: brightness(1.12); }
+.panel-campo-pie { display: flex; align-items: center; gap: 12px; min-height: 16px; }
 .panel-campo-pie .f-error { flex: 1; min-height: 0; margin: 0; }
+.panel-campo-pie .f-error:empty { display: none; }
+.panel-ok { flex: 1; font-size: 12px; color: var(--ok); }
+.panel-ok:empty { display: none; }
 .panel-contador { flex: none; margin-left: auto; font-size: 12px; color: var(--muted); }
-.panel-botones { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 4px; }
-.panel-botones .nota { margin: 0; font-size: 13px; line-height: 1; }
-#tarjeta-mensajes > .nota { margin-top: 4px; }
-.panel-historial { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+/* Tarjeta flotante con los mensajes enviados */
+.panel-historial { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; }
 .panel-historial li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: var(--subtle); border-radius: var(--radius-sm, 6px); animation: m-arriba .35s var(--ease-out, ease) both; }
 .panel-h-texto { flex: 1; min-width: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .panel-h-meta { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.panel-vacio { margin: 0 0 12px; }
 .panel-sin-acceso { padding: 18px; }
-.panel-sub { margin: 22px 0 8px; }
-#mensaje-vacio { margin: 0; }
