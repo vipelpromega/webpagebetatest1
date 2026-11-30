@@ -57,12 +57,14 @@
       <div class="panel-rejilla" id="panel-contenido" hidden>
         <section class="card" id="tarjeta-mensajes">
           <h2>Mensajes</h2>
-          <p class="nota">Escribe un mensaje y envíalo a todos los usuarios. Les aparecerá arriba, en el centro, en la página donde estén, con tu foto, tu nombre y tus roles.</p>
+          <p class="nota">Escribe un mensaje y envíalo a todos, usuarios e invitados. Aparecerá arriba, en el centro, durante 5 segundos, con tu foto, tu nombre y tu rol.</p>
           <form class="panel-form" id="mensaje-form" novalidate autocomplete="off">
             <label class="f-label" for="mensaje-texto">Mensaje:</label>
             <div class="f-box"><textarea class="f-input" id="mensaje-texto" rows="4" maxlength="500" placeholder="Escribe el mensaje para todos los usuarios"></textarea></div>
-            <span class="panel-contador" id="mensaje-contador" aria-hidden="true">0 / 500</span>
-            <p class="f-error" id="mensaje-error" role="alert"></p>
+            <div class="panel-campo-pie">
+              <p class="f-error" id="mensaje-error" role="alert"></p>
+              <span class="panel-contador" id="mensaje-contador" aria-hidden="true">0 / 500</span>
+            </div>
             <div class="panel-botones">
               <button class="btn" id="mensaje-enviar" type="submit">Enviar a todos</button>
               <span class="nota" id="mensaje-ok" role="status"></span>

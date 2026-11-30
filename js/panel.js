@@ -45,7 +45,7 @@
       if (!v) { err.textContent = A.textoError("mensaje_vacio"); texto.focus(); return; }
       // Confirmación: el mensaje le llega a todo el mundo
       var c = document.createElement("div");
-      var p = document.createElement("p"); p.className = "nota"; p.textContent = t("Este mensaje se mostrará a todos los usuarios. ¿Enviarlo?");
+      var p = document.createElement("p"); p.className = "nota"; p.textContent = t("Este mensaje se mostrará a todos, usuarios e invitados. ¿Enviarlo?");
       var cita = document.createElement("p"); cita.className = "msg-texto"; cita.textContent = v;
       var no = document.createElement("button"); no.type = "button"; no.className = "btn secondary"; no.textContent = t("Cancelar");
       var si = document.createElement("button"); si.type = "button"; si.className = "btn"; si.textContent = t("Enviar a todos");

@@ -342,6 +342,12 @@
  "Has enviado demasiados mensajes seguidos. Espera un minuto.": "You have sent too many messages in a row. Wait a minute."
 });
 
+  Object.assign(EN, {
+ "Escribe un mensaje y envíalo a todos, usuarios e invitados. Aparecerá arriba, en el centro, durante 5 segundos, con tu foto, tu nombre y tu rol.": "Write a message and send it to everyone, users and guests. It will appear at the top center for 5 seconds, with your photo, name and role."
+});
+
+  Object.assign(EN, { "Este mensaje se mostrará a todos, usuarios e invitados. ¿Enviarlo?": "This message will be shown to everyone, users and guests. Send it?" });
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

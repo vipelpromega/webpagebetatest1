@@ -2779,6 +2779,21 @@ begin
        order by m.creado limit 5) q), '[]'::jsonb));
 end $$;
 
+-- Para invitados (sin cuenta): solo los mensajes de los últimos 10 minutos
+create or replace function public.mensajes_publicos()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(x order by x_creado) from (
+      select jsonb_build_object('id', m.id, 'texto', m.texto, 'creado', m.creado,
+               'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'avatar', u.avatar, 'usuario', u.usuario,
+                       'admin', u.es_admin_web, 'fundador', u.es_fundador, 'roles', privado.roles_de(u.id))) as x,
+             m.creado as x_creado
+        from public.mensajes_globales m
+        join public.usuarios u on u.id = m.de
+       where m.creado > now() - interval '10 minutes'
+       order by m.creado desc limit 3) q), '[]'::jsonb))
+$$;
+
 create or replace function public.descartar_mensaje(p_token text, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
@@ -2824,11 +2839,13 @@ revoke all on function privado.puede_panel(uuid) from public, anon, authenticate
 revoke all on function public.enviar_mensaje_global(text, text) from public, anon, authenticated;
 revoke all on function public.mensajes_pendientes(text) from public, anon, authenticated;
 revoke all on function public.descartar_mensaje(text, uuid) from public, anon, authenticated;
+revoke all on function public.mensajes_publicos() from public, anon, authenticated;
 revoke all on function public.mensajes_enviados(text) from public, anon, authenticated;
 revoke all on function public.retirar_mensaje_global(text, uuid) from public, anon, authenticated;
 grant execute on function public.enviar_mensaje_global(text, text) to anon, authenticated;
 grant execute on function public.mensajes_pendientes(text) to anon, authenticated;
 grant execute on function public.descartar_mensaje(text, uuid) to anon, authenticated;
+grant execute on function public.mensajes_publicos() to anon, authenticated;
 grant execute on function public.mensajes_enviados(text) to anon, authenticated;
 grant execute on function public.retirar_mensaje_global(text, uuid) to anon, authenticated;
 

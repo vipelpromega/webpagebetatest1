@@ -72,6 +72,7 @@ drop function if exists public.cambiar_banner(text, text);
 drop function if exists public.cambiar_banner_pos(text, int, int);
 drop function if exists public.enviar_mensaje_global(text, text);
 drop function if exists public.mensajes_pendientes(text);
+drop function if exists public.mensajes_publicos();
 drop function if exists public.descartar_mensaje(text, uuid);
 drop function if exists public.mensajes_enviados(text);
 drop function if exists public.retirar_mensaje_global(text, uuid);

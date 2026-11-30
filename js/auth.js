@@ -555,6 +555,7 @@
   function tienePanel() { var u = usuarioActual(); return !!(u && u.panel); }
   function enviarMensajeGlobal(texto) { return conSesion("enviar_mensaje_global", { p_texto: texto }); }
   function mensajesPendientes() { return conSesion("mensajes_pendientes", {}); }
+  function mensajesPublicos() { return rpc("mensajes_publicos", {}).then(function (r) { return r && r.ok ? r : { ok: false, error: "error" }; }, function () { return { ok: false, error: "error" }; }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
   function retirarMensaje(id) { return conSesion("retirar_mensaje_global", { p_id: id }); }
@@ -771,6 +772,7 @@
     tienePanel: tienePanel,
     enviarMensajeGlobal: enviarMensajeGlobal,
     mensajesPendientes: mensajesPendientes,
+    mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,
     retirarMensaje: retirarMensaje,
@@ -1475,7 +1477,7 @@
     var st = estado();
     actualizarNombres();
     if (!st) construirGate();
-    else if (st === "invitado") aplicarRestriccionesDeInvitado();
+    else if (st === "invitado") { aplicarRestriccionesDeInvitado(); cargarMensajes(); }
     else {
       convertirBotonDeCuenta();
       actualizarEnlacePanel();
