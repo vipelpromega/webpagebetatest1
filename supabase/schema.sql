@@ -2849,6 +2849,93 @@ grant execute on function public.mensajes_publicos() to anon, authenticated;
 grant execute on function public.mensajes_enviados(text) to anon, authenticated;
 grant execute on function public.retirar_mensaje_global(text, uuid) to anon, authenticated;
 
+-- ---------------------------------------------------------------------
+--  Anuncios: los publican fundadores y administradores; los ve todo el mundo
+-- ---------------------------------------------------------------------
+create or replace function privado.puede_anunciar(p_uid uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select privado.puede_panel(p_uid)
+      or exists (select 1 from public.usuarios u where u.id = p_uid and not u.suspendida and u.es_fundador)
+$$;
+
+create table if not exists public.anuncios (
+  id     uuid primary key default gen_random_uuid(),
+  de     uuid not null references public.usuarios (id) on delete cascade,
+  titulo text not null check (char_length(titulo) between 1 and 80),
+  texto  text not null check (char_length(texto) between 1 and 2000),
+  creado timestamptz not null default now()
+);
+create index if not exists anuncios_creado_idx on public.anuncios (creado desc);
+alter table public.anuncios enable row level security;
+
+create or replace function public.publicar_anuncio(p_token text, p_titulo text, p_texto text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; ti text; tx text; n uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_anunciar(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  ti := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  tx := btrim(regexp_replace(coalesce(p_texto, ''), '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '', 'g'));
+  if ti = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(ti) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  if tx = '' then return jsonb_build_object('ok', false, 'error', 'mensaje_vacio'); end if;
+  if char_length(tx) > 2000 then return jsonb_build_object('ok', false, 'error', 'mensaje_largo'); end if;
+  if (select count(*) from public.anuncios a where a.de = v.id and a.creado > now() - interval '5 minutes') >= 10 then
+    return jsonb_build_object('ok', false, 'error', 'demasiados');
+  end if;
+  insert into public.anuncios (de, titulo, texto) values (v.id, ti, tx) returning id into n;
+  perform privado.evento('anuncio', jsonb_build_object('usuario', v.usuario));
+  return jsonb_build_object('ok', true, 'id', n);
+end $$;
+
+-- Lista pública (también para invitados); con sesión válida indica si esa persona puede publicar
+create or replace function public.listar_anuncios(p_token text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; puede boolean := false;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is not null then puede := privado.puede_anunciar(v.id); end if;
+  return jsonb_build_object('ok', true, 'puede', puede, 'items', coalesce((
+    select jsonb_agg(x order by x_creado desc) from (
+      select jsonb_build_object('id', a.id, 'titulo', a.titulo, 'texto', a.texto, 'creado', a.creado,
+               'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'avatar', u.avatar, 'usuario', u.usuario,
+                       'admin', u.es_admin_web, 'fundador', u.es_fundador, 'roles', privado.roles_de(u.id))) as x,
+             a.creado as x_creado
+        from public.anuncios a
+        join public.usuarios u on u.id = a.de
+       order by a.creado desc limit 50) q), '[]'::jsonb));
+end $$;
+
+create or replace function public.borrar_anuncio(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_anunciar(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.anuncios where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Fecha del anuncio más reciente (para el punto «hay novedades» de la barra)
+create or replace function public.ultimo_anuncio()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('ok', true, 'ultimo', (select max(creado) from public.anuncios))
+$$;
+
+revoke all on function privado.puede_anunciar(uuid) from public, anon, authenticated;
+revoke all on function public.publicar_anuncio(text, text, text) from public, anon, authenticated;
+revoke all on function public.listar_anuncios(text) from public, anon, authenticated;
+revoke all on function public.borrar_anuncio(text, uuid) from public, anon, authenticated;
+revoke all on function public.ultimo_anuncio() from public, anon, authenticated;
+grant execute on function public.publicar_anuncio(text, text, text) to anon, authenticated;
+grant execute on function public.listar_anuncios(text) to anon, authenticated;
+grant execute on function public.borrar_anuncio(text, uuid) to anon, authenticated;
+grant execute on function public.ultimo_anuncio() to anon, authenticated;
+
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_banner_pos(text, int, int) from public, anon, authenticated;
 revoke all on function public.cambiar_estado_texto(text, text) from public, anon, authenticated;

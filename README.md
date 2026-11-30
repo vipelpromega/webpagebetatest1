@@ -140,3 +140,10 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 - Tarjeta **Mensajes**: un cuadro que empieza con una línea y crece al escribir (Enter envía, Mayús+Enter salta de línea; máx. 500 caracteres), botón de enviar con icono, confirmación y envío a todos los usuarios (máx. 5 por minuto). El botón del reloj abre una tarjeta flotante con los enviados (cuántas personas los vieron y «Retirar»).
 - Lo ven usuarios **e invitados** en cualquier página, como una ventana con desenfoque arriba, un poco abajo y al centro, con la foto, el nombre y el icono del rol de quien lo envió (como en los perfiles). Su tamaño se ajusta al texto, no se puede cerrar y desaparece sola a los 5 segundos. Se consulta cada 3 s y no vuelve a salir (en cuentas, se recuerda en el servidor; en invitados, en el navegador; los invitados solo reciben mensajes de los últimos 10 minutos). Los usuarios reciben los de los últimos 3 días posteriores a su registro.
 - SQL: `enviar_mensaje_global`, `mensajes_pendientes`, `descartar_mensaje`, `mensajes_enviados`, `retirar_mensaje_global` y `mensajes_publicos` para invitados (tablas `mensajes_globales` y `mensajes_vistos`, con RLS y sin acceso directo).
+
+## Anuncios
+
+- Sección **Anuncios** en la barra (`anuncios.html`): la ve todo el mundo, también los invitados. Solo **fundadores y administradores** (y `@yauyo`) ven el formulario para publicar (título de hasta 80 caracteres y texto de hasta 2000) y el botón de borrar; el permiso lo comprueba siempre el servidor (`privado.puede_anunciar`).
+- Cada anuncio muestra la foto, el nombre, el icono del rol y la fecha de quien lo publicó. Se ordenan del más nuevo al más antiguo (se muestran los últimos 50) y la lista se actualiza sola.
+- Cuando hay un anuncio que aún no has visto, aparece un punto junto a «Anuncios» en la barra (se recuerda en el navegador).
+- SQL: `publicar_anuncio`, `listar_anuncios` (pública), `borrar_anuncio`, `ultimo_anuncio` (tabla `anuncios` con RLS).

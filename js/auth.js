@@ -482,6 +482,8 @@
     no_autorizado: "No tienes permiso para hacer esto.",
     mensaje_vacio: "Escribe un mensaje.",
     mensaje_largo: "El mensaje es demasiado largo (máx. 500 caracteres).",
+    titulo_vacio: "Escribe un título.",
+    titulo_largo: "El título es demasiado largo (máx. 80 caracteres).",
     demasiados: "Has enviado demasiados mensajes seguidos. Espera un minuto.",
     cumple: "La fecha de cumpleaños no es válida.",
     enlace_youtube: "El enlace de YouTube no es válido (debe ser de youtube.com o youtu.be).",
@@ -556,6 +558,14 @@
   function enviarMensajeGlobal(texto) { return conSesion("enviar_mensaje_global", { p_texto: texto }); }
   function mensajesPendientes() { return conSesion("mensajes_pendientes", {}); }
   function mensajesPublicos() { return rpc("mensajes_publicos", {}).then(function (r) { return r && r.ok ? r : { ok: false, error: "error" }; }, function () { return { ok: false, error: "error" }; }); }
+  // Anuncios: los publican fundadores y administradores; los ve todo el mundo (también invitados)
+  function listarAnuncios() {
+    var s = leerSesion();
+    return rpc("listar_anuncios", { p_token: s ? s.token : null }).then(function (r) { return r && r.ok ? r : { ok: false, error: "error" }; }, function () { return { ok: false, error: "error" }; });
+  }
+  function publicarAnuncio(titulo, texto) { return conSesion("publicar_anuncio", { p_titulo: titulo, p_texto: texto }); }
+  function borrarAnuncio(id) { return conSesion("borrar_anuncio", { p_id: id }); }
+  function ultimoAnuncio() { return rpc("ultimo_anuncio", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
   function retirarMensaje(id) { return conSesion("retirar_mensaje_global", { p_id: id }); }
@@ -772,6 +782,10 @@
     tienePanel: tienePanel,
     enviarMensajeGlobal: enviarMensajeGlobal,
     mensajesPendientes: mensajesPendientes,
+    listarAnuncios: listarAnuncios,
+    publicarAnuncio: publicarAnuncio,
+    borrarAnuncio: borrarAnuncio,
+    ultimoAnuncio: ultimoAnuncio,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

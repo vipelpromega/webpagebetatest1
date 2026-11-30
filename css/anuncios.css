@@ -1,0 +1,30 @@
+/* ---------- Página «Anuncios» ---------- */
+.anuncios-pag { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.anuncio-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.anuncio-campo .f-label { margin-bottom: 6px; font-weight: 600; }
+.anuncio-campo .f-box { align-items: stretch; }
+.anuncio-form textarea.f-input { height: auto; min-height: 84px; max-height: 320px; padding: 8px 10px; resize: none; overflow-y: hidden; line-height: 20px; transition: height .12s ease; }
+.anuncio-pie { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.anuncio-pie .f-error { flex: 1 1 160px; min-height: 0; margin: 0; }
+.anuncio-pie .f-error:empty { display: none; }
+.anuncio-pie .panel-ok { flex: 1 1 120px; }
+.anuncio-pie .panel-contador { margin-left: auto; }
+.anuncio-publicar { display: inline-flex; align-items: center; gap: 8px; }
+.anuncio-publicar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.anuncio-vacio { margin: 8px 0; text-align: center; font-size: 14px; }
+
+.anuncios-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.anuncio { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; background: var(--card, var(--flyout)); border: 1px solid var(--border); border-radius: var(--radius, 8px); animation: m-arriba .4s var(--ease-out, ease) both; }
+.anuncio-cab { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.anuncio-cab > .anuncio-av { width: 40px; height: 40px; font-size: 17px; flex: none; }
+.anuncio-quien { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.anuncio-nombre { display: flex; align-items: center; gap: 2px; font-weight: 600; font-size: 15px; line-height: 1.25; color: inherit; text-decoration: none; min-width: 0; }
+.anuncio-nombre .anuncio-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anuncio-nombre .rol-ico { margin: 0; width: 18px; height: 18px; flex: none; display: inline-flex; }
+.anuncio-nombre .rol-ico svg { width: 100%; height: 100%; }
+a.anuncio-nombre:hover .anuncio-n { text-decoration: underline; }
+.anuncio-fecha { font-size: 12px; color: var(--muted); }
+.anuncio h3 { margin: 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.anuncio-texto { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.anuncio-borrar { flex: none; }
+@media (max-width: 480px) { .anuncio { padding: 14px; } }

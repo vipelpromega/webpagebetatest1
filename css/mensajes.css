@@ -15,9 +15,9 @@
 .msg-cab { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .msg-cab .avatar, .msg-cab > span:first-child { width: 44px; height: 44px; font-size: 19px; flex: none; }
 .msg-quien { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.msg-nombre { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 16px; line-height: 1.25; color: inherit; text-decoration: none; min-width: 0; }
+.msg-nombre { display: flex; align-items: center; gap: 2px; font-weight: 700; font-size: 16px; line-height: 1.25; color: inherit; text-decoration: none; min-width: 0; }
 .msg-nombre .msg-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.msg-nombre .rol-ico { width: 20px; height: 20px; flex: none; display: inline-flex; }
+.msg-nombre .rol-ico { margin: 0; width: 20px; height: 20px; flex: none; display: inline-flex; }
 .msg-nombre .rol-ico svg { width: 100%; height: 100%; }
 a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .msg-usuario { font-size: 13px; line-height: 1.2; color: var(--muted); }
@@ -60,3 +60,7 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .panel-h-meta { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .panel-vacio { margin: 0 0 12px; }
 .panel-sin-acceso { padding: 18px; }
+
+/* Punto de «hay anuncios nuevos» en la barra */
+.side-btn { --punto-x: 8px; }
+.anuncio-punto { position: absolute; top: 6px; left: 26px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--flyout, #fff); animation: m-pensamiento .45s var(--ease-spring, ease) both; }

@@ -348,6 +348,25 @@
 
   Object.assign(EN, { "Este mensaje se mostrará a todos, usuarios e invitados. ¿Enviarlo?": "This message will be shown to everyone, users and guests. Send it?" });
 
+  Object.assign(EN, {
+ "Anuncios": "Announcements",
+ "Avisos importantes de la administración": "Important notices from the administration",
+ "Nuevo anuncio": "New announcement",
+ "Título:": "Title:",
+ "Título del anuncio": "Announcement title",
+ "Anuncio:": "Announcement:",
+ "Escribe el anuncio para todos": "Write the announcement for everyone",
+ "Publicar": "Publish",
+ "Todavía no hay anuncios.": "There are no announcements yet.",
+ "Borrar anuncio": "Delete announcement",
+ "Este anuncio dejará de verse para todos. ¿Borrarlo?": "This announcement will no longer be visible to anyone. Delete it?",
+ "Borrar": "Delete",
+ "Anuncio publicado.": "Announcement published.",
+ "hay novedades": "new",
+ "Escribe un título.": "Enter a title.",
+ "El título es demasiado largo (máx. 80 caracteres).": "The title is too long (max. 80 characters)."
+});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

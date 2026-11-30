@@ -18,7 +18,6 @@
     var de = m.de || {};
     var raiz = el("div", "msg-global");
     raiz.setAttribute("role", "alert"); raiz.setAttribute("aria-label", tr("Mensaje global"));
-    raiz.appendChild(el("div", "msg-etiqueta", tr("Mensaje global")));
     // Remitente: foto, nombre y el icono de su rol junto al nombre (igual que en los perfiles)
     var cab = el("div", "msg-cab");
     var av = el("span", "");
@@ -70,9 +69,25 @@
       siguiente();
     }, function () { cargando = false; });
   }
+  // Punto en «Anuncios» de la barra cuando hay uno que aún no has visto
+  var K_ANUNCIOS = "anuncios-visto";
+  function revisarAnuncios() {
+    var link = document.querySelector('a.side-btn[href="anuncios.html"]');
+    if (!link || !A.ultimoAnuncio || document.hidden) return;
+    A.ultimoAnuncio().then(function (r) {
+      if (!r.ok || !r.ultimo) return;
+      var visto = ""; try { visto = localStorage.getItem(K_ANUNCIOS) || ""; } catch (e) { /* nada */ }
+      var nuevo = !visto || new Date(r.ultimo).getTime() > new Date(visto).getTime();
+      if (/anuncios\.html$/.test(location.pathname)) nuevo = false;
+      var punto = link.querySelector(".anuncio-punto");
+      if (nuevo && !punto) { punto = el("span", "anuncio-punto"); punto.setAttribute("aria-hidden", "true"); link.appendChild(punto); var t = tr("Anuncios") + " (" + tr("hay novedades") + ")"; link.setAttribute("aria-label", t); link.setAttribute("data-tooltip", t); }
+      else if (!nuevo && punto) { punto.remove(); link.setAttribute("aria-label", tr("Anuncios")); link.setAttribute("data-tooltip", tr("Anuncios")); }
+    });
+  }
   function iniciar() {
     var st = A.estado();
     if (st !== "usuario" && st !== "invitado") return;
+    revisarAnuncios(); setInterval(revisarAnuncios, 20000);
     consultar();
     setInterval(consultar, 3000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) consultar(); });
