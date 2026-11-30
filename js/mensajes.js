@@ -17,7 +17,7 @@
     // Remitente: foto, nombre, rol junto al nombre y todos sus roles (como en los perfiles)
     var cab = el("div", "msg-cab");
     var av = el("span", "");
-    A.rellenarAvatar(av, { id: de.id, usuario: de.usuario || de.nombre, avatar: typeof de.avatar === "string" && RE_AVATAR.test(de.avatar) ? de.avatar : null }, true);
+    try { A.rellenarAvatar(av, { id: de.id, usuario: de.usuario || de.nombre, avatar: typeof de.avatar === "string" && RE_AVATAR.test(de.avatar) ? de.avatar : null }, true); } catch (e) { av.textContent = String(de.nombre || "?").charAt(0).toUpperCase(); }
     av.setAttribute("aria-hidden", "true");
     var quien = el("div", "msg-quien");
     var nombre = el(de.id && /^[0-9a-f-]{36}$/i.test(de.id) ? "a" : "div", "msg-nombre");
@@ -25,13 +25,13 @@
     nombre.appendChild(el("span", "msg-n", de.nombre || ""));
     quien.appendChild(nombre);
     if (de.usuario) quien.appendChild(el("span", "msg-usuario", "@" + de.usuario));
-    var roles = A.rolesDe ? A.rolesDe(de) : [];
+    var roles = []; try { roles = A.rolesDe ? A.rolesDe(de) : []; } catch (e) { roles = []; }
     if (roles.length) {
       var fila = el("div", "msg-roles"); fila.setAttribute("role", "list");
       roles.forEach(function (r) {
         var chip = el("span", "msg-rol"); chip.setAttribute("role", "listitem");
-        var i = A.iconoDeRol(r); i.removeAttribute("title"); i.setAttribute("aria-hidden", "true"); i.removeAttribute("role"); i.removeAttribute("aria-label");
-        chip.append(i, el("span", "", tr(r.nombre)));
+        try { var i = A.iconoDeRol(r); i.removeAttribute("title"); i.setAttribute("aria-hidden", "true"); i.removeAttribute("role"); i.removeAttribute("aria-label"); chip.appendChild(i); } catch (e) { /* sin icono */ }
+        chip.appendChild(el("span", "", tr(r.nombre)));
         fila.appendChild(chip);
       });
       quien.appendChild(fila);
@@ -63,7 +63,7 @@
     cargando = true;
     A.mensajesPendientes().then(function (r) {
       cargando = false;
-      if (!r.ok) return;
+      if (!r.ok) { if (window.console) console.warn("mensajes:", r.error); return; }
       // Si un administrador retira el mensaje que está a la vista, se quita sin más
       var ids = {}; (r.items || []).forEach(function (m) { ids[m.id] = 1; });
       if (actual && !ids[actual.id]) { var n = actual.nodo; actual = null; n.classList.add("sale"); setTimeout(function () { n.remove(); siguiente(); }, 340); }
@@ -71,10 +71,11 @@
       siguiente();
     }, function () { cargando = false; });
   }
-  document.addEventListener("DOMContentLoaded", function () {
+  function iniciar() {
     if (A.estado() !== "usuario") return;
     consultar();
     setInterval(consultar, 10000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) consultar(); });
-  });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

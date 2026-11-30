@@ -572,6 +572,15 @@
     if (ref && ref.parentNode) ref.parentNode.insertBefore(a, ref.nextSibling);
     else if (bottom) bottom.parentNode.insertBefore(a, bottom);
   }
+  // Los mensajes globales salen en cualquier página: si la página (guardada en caché) no incluye su script o su CSS, se cargan aquí
+  function cargarMensajes() {
+    if (!document.querySelector('link[href$="css/mensajes.css"]')) {
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mensajes.css"; document.head.appendChild(l);
+    }
+    if (!document.querySelector('script[src$="js/mensajes.js"]')) {
+      var s = document.createElement("script"); s.src = "js/mensajes.js"; document.head.appendChild(s);
+    }
+  }
   function cambiarEstadoTexto(texto) { return conSesion("cambiar_estado_texto", { p_texto: texto || "" }); }
   function cambiarBannerPos(x, y) { return conSesion("cambiar_banner_pos", { p_x: Math.round(x), p_y: Math.round(y) }); }
   function cambiarBannerColor(valor) { return conSesion("cambiar_banner", { p_banner: valor }); }
@@ -1470,6 +1479,7 @@
     else {
       convertirBotonDeCuenta();
       actualizarEnlacePanel();
+      cargarMensajes();
       validarSesionEnSegundoPlano();
       // Si un administrador borra la cuenta, la sesión se cierra sola en pocos segundos
       setInterval(function () { if (!document.hidden) validarSesionEnSegundoPlano(); }, 20000);

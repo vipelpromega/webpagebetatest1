@@ -2761,7 +2761,7 @@ end $$;
 
 -- Mensajes que esta persona aún no ha cerrado (solo de los últimos 3 días y posteriores a su registro)
 create or replace function public.mensajes_pendientes(p_token text)
-returns jsonb language plpgsql stable security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
@@ -2793,7 +2793,7 @@ end $$;
 
 -- Historial para quienes administran (con cuántas personas ya lo cerraron)
 create or replace function public.mensajes_enviados(p_token text)
-returns jsonb language plpgsql stable security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
