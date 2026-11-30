@@ -147,3 +147,10 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 - Cada anuncio muestra la foto, el nombre, el icono del rol y la fecha de quien lo publicó. Se ordenan del más nuevo al más antiguo (se muestran los últimos 50) y la lista se actualiza sola.
 - Cuando hay un anuncio que aún no has visto, aparece un punto junto a «Anuncios» en la barra (se recuerda en el navegador).
 - SQL: `publicar_anuncio`, `listar_anuncios` (pública), `borrar_anuncio`, `ultimo_anuncio` (tabla `anuncios` con RLS).
+
+## Encuestas
+
+- En el **Panel de administración** hay un selector **Mensajes | Encuestas**. En «Encuestas» se escribe la pregunta, se agregan de 2 a 10 opciones y se marca (o no) **Voto anónimo**; el icono del reloj muestra las encuestas publicadas, con el botón «Retirar».
+- Las encuestas salen en **Anuncios** (arriba) y también como ventana de voto a los usuarios con sesión (una vez por encuesta; botón «Más tarde»). Los invitados las ven pero no pueden votar. Se puede cambiar el voto.
+- Cada opción muestra el **porcentaje junto a su nombre** y una barra de resultados. Si el voto es **público** se ven las fotos de quienes votaron a un costado de la opción; si es **anónimo** el servidor nunca envía quién votó.
+- SQL: `publicar_encuesta`, `listar_encuestas` (pública), `votar_encuesta`, `retirar_encuesta`, `encuesta_sin_votar` (tablas `encuestas`, `encuesta_opciones`, `encuesta_votos` con RLS). El punto de «Anuncios» también avisa de encuestas nuevas.

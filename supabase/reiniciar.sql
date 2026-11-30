@@ -2,7 +2,7 @@
 -- Conserva la tabla `admins` (tu autorización del panel).
 -- OJO: también borra la contraseña maestra (hay que volver a fijarla).
 -- Después ejecuta schema.sql para volver a crear todo.
-drop table if exists public.anuncios, public.mensajes_vistos, public.mensajes_globales, public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
+drop table if exists public.encuesta_votos, public.encuesta_opciones, public.encuestas, public.anuncios, public.mensajes_vistos, public.mensajes_globales, public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
                      public.intentos, public.auditoria, public.usuario_roles, public.roles cascade;
 drop schema if exists privado cascade;
 
@@ -77,6 +77,11 @@ drop function if exists public.publicar_anuncio(text, text, text);
 drop function if exists public.listar_anuncios(text);
 drop function if exists public.borrar_anuncio(text, uuid);
 drop function if exists public.ultimo_anuncio();
+drop function if exists public.publicar_encuesta(text, text, jsonb, boolean);
+drop function if exists public.listar_encuestas(text);
+drop function if exists public.votar_encuesta(text, uuid, uuid);
+drop function if exists public.retirar_encuesta(text, uuid);
+drop function if exists public.encuesta_sin_votar(text);
 drop function if exists public.descartar_mensaje(text, uuid);
 drop function if exists public.mensajes_enviados(text);
 drop function if exists public.retirar_mensaje_global(text, uuid);

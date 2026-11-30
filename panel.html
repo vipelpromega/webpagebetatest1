@@ -60,6 +60,11 @@
 
       <div class="panel-rejilla" id="panel-contenido" hidden>
         <section class="card" id="tarjeta-mensajes">
+          <div class="panel-tabs" role="tablist" aria-label="Tipo de envío">
+            <button class="panel-tab" id="tab-mensajes" type="button" role="tab" aria-selected="true" aria-controls="vista-mensajes">Mensajes</button>
+            <button class="panel-tab" id="tab-encuestas" type="button" role="tab" aria-selected="false" aria-controls="vista-encuestas" tabindex="-1">Encuestas</button>
+          </div>
+          <div class="panel-vista" id="vista-mensajes" role="tabpanel" aria-labelledby="tab-mensajes">
           <div class="panel-cab">
             <h2>Mensajes</h2>
             <button class="panel-icono" id="mensaje-historial-btn" type="button" aria-haspopup="dialog" aria-label="Enviados recientemente" data-tooltip="Enviados recientemente">
@@ -81,12 +86,43 @@
               <span class="panel-contador" id="mensaje-contador" aria-hidden="true">0 / 500</span>
             </div>
           </form>
+          </div>
+          <div class="panel-vista" id="vista-encuestas" role="tabpanel" aria-labelledby="tab-encuestas" hidden>
+            <div class="panel-cab">
+              <h2>Encuestas</h2>
+              <button class="panel-icono" id="encuesta-historial-btn" type="button" aria-haspopup="dialog" aria-label="Encuestas publicadas" data-tooltip="Encuestas publicadas">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg>
+              </button>
+            </div>
+            <p class="nota">Crea una encuesta con varias opciones. Aparece en Anuncios y se le muestra a cada usuario para que vote.</p>
+            <form class="panel-form" id="encuesta-form" novalidate autocomplete="off">
+              <label class="f-label" for="encuesta-pregunta">Pregunta:</label>
+              <div class="f-box"><input class="f-input" id="encuesta-pregunta" type="text" maxlength="200" placeholder="Escribe la pregunta"></div>
+              <span class="f-label" id="encuesta-ops-etiqueta">Opciones:</span>
+              <ul class="enc-ops" id="encuesta-ops" aria-labelledby="encuesta-ops-etiqueta"></ul>
+              <button class="btn secondary enc-add" id="encuesta-agregar" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Agregar opción</span>
+              </button>
+              <label class="panel-check"><input type="checkbox" id="encuesta-anonima"><span>Voto anónimo</span></label>
+              <p class="panel-check-desc">Si está activado, no se mostrarán las fotos de perfil de quienes votan.</p>
+              <div class="panel-envio panel-envio-fin">
+                <div class="panel-campo-pie">
+                  <p class="f-error" id="encuesta-error" role="alert"></p>
+                  <span class="panel-ok" id="encuesta-ok" role="status"></span>
+                </div>
+                <button class="panel-icono panel-enviar" id="encuesta-enviar" type="submit" aria-label="Publicar encuesta" data-tooltip="Publicar encuesta">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5 21 3z"/></svg>
+                </button>
+              </div>
+            </form>
+          </div>
         </section>
       </div>
     </main>
   </div>
 
   <script src="js/tarjeta.js"></script>
+  <script src="js/encuestas.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/preferencias.js"></script>
 </body>

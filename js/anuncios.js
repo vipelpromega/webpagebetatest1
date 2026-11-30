@@ -14,7 +14,29 @@
     if (!A || !A.estado()) return; // sin sesión ni invitado, la pantalla de acceso se encarga
     var lista = $("anuncios-lista"), vacio = $("anuncio-vacio"), nuevo = $("anuncio-nuevo");
     var titulo = $("anuncio-titulo"), texto = $("anuncio-texto"), err = $("anuncio-error"), ok = $("anuncio-ok"), cont = $("anuncio-contador"), btn = $("anuncio-publicar");
-    var puede = false, huella = "";
+    var puede = false, huella = "", huellaEnc = "";
+    var encLista = $("encuestas-lista"), encSec = $("encuestas-seccion"), anTitulo = $("anuncios-titulo");
+
+    function cargarEncuestas(forzar) {
+      return A.listarEncuestas().then(function (r) {
+        if (!r.ok) return;
+        var items = r.items || [];
+        var h = (r.puede_votar ? "1" : "0") + items.map(function (e) {
+          return e.id + ":" + (e.mi_voto || "") + ":" + e.opciones.map(function (o) { return o.votos; }).join("-");
+        }).join(",");
+        if (items[0]) { try { var v = localStorage.getItem(K_VISTO); if (!v || new Date(items[0].creado) > new Date(v)) localStorage.setItem(K_VISTO, items[0].creado); } catch (e) { /* nada */ } }
+        encSec.hidden = items.length === 0;
+        anTitulo.hidden = items.length === 0;
+        if (h === huellaEnc && !forzar) return;
+        huellaEnc = h;
+        encLista.textContent = "";
+        items.forEach(function (p) {
+          var li = el("li", "anuncio anuncio-encuesta");
+          li.appendChild(window.Encuestas.tarjeta(p, { puedeVotar: !!r.puede_votar, alVotar: function () { cargarEncuestas(true); } }));
+          encLista.appendChild(li);
+        });
+      });
+    }
 
     function tarjeta(a) {
       var de = a.de || {};
@@ -85,8 +107,9 @@
         titulo.value = ""; texto.value = ""; cont.textContent = "0 / 2000"; ajustar(); ok.textContent = t("Anuncio publicado."); cargar(true);
       });
     });
-    cargar(true);
-    setInterval(function () { if (!document.hidden && !document.querySelector(".tarjeta-fondo")) cargar(false); }, 15000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) cargar(false); });
+    function todo(forzar) { cargar(forzar); if (window.Encuestas) cargarEncuestas(forzar); }
+    todo(true);
+    setInterval(function () { if (!document.hidden && !document.querySelector(".tarjeta-fondo")) todo(false); }, 15000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) todo(false); });
   });
 })();

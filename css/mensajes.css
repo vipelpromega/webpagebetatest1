@@ -64,3 +64,73 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 /* Punto de «hay anuncios nuevos» en la barra */
 .side-btn { --punto-x: 8px; }
 .anuncio-punto { position: absolute; top: 6px; left: 26px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--flyout, #fff); animation: m-pensamiento .45s var(--ease-spring, ease) both; }
+
+/* ---------- Encuestas ---------- */
+.encuesta { display: flex; flex-direction: column; gap: 12px; }
+.enc-cab { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.enc-av { width: 40px; height: 40px; font-size: 17px; flex: none; }
+.enc-quien { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.enc-nombre { display: flex; align-items: center; gap: 2px; font-weight: 600; font-size: 15px; line-height: 1.25; min-width: 0; }
+.enc-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enc-nombre .rol-ico { margin: 0; width: 18px; height: 18px; flex: none; display: inline-flex; }
+.enc-nombre .rol-ico svg { width: 100%; height: 100%; }
+.enc-fecha { font-size: 12px; color: var(--muted); }
+.enc-pregunta { margin: 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.enc-opciones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.enc-op { position: relative; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; overflow: hidden; text-align: left; font: inherit; color: var(--text); background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); cursor: pointer; transition: border-color .18s, background-color .18s, transform .12s; }
+.enc-op:hover:not(:disabled) { border-color: var(--accent); }
+.enc-op:active:not(:disabled) { transform: scale(.995); }
+.enc-op:disabled { cursor: default; opacity: 1; }
+.enc-op:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.enc-op.mia { border-color: var(--accent); }
+/* Barra de resultados detrás del texto */
+.enc-relleno { position: absolute; inset: 0 auto 0 0; width: 0; background: color-mix(in srgb, var(--accent) 22%, transparent); transition: width .7s var(--ease-out, cubic-bezier(.16, 1, .3, 1)); pointer-events: none; }
+.enc-op.mia .enc-relleno { background: color-mix(in srgb, var(--accent) 36%, transparent); }
+.enc-op > * { position: relative; }
+.enc-relleno { position: absolute; }
+.enc-ck { width: 0; height: 18px; flex: none; overflow: hidden; opacity: 0; transition: width .2s, opacity .2s; }
+.enc-ck svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.enc-op.mia .enc-ck { width: 18px; opacity: 1; }
+.enc-texto { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+/* Porcentaje justo al lado del nombre de la opción */
+.enc-pct { flex: none; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.enc-op.mia .enc-pct { color: var(--accent); }
+/* Fotos de quienes votaron (solo voto público), a un costado */
+.enc-votantes { margin-left: auto; padding-left: 8px; flex: none; display: flex; align-items: center; }
+.enc-vot { width: 24px; height: 24px; font-size: 11px; margin-left: -7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--flyout, var(--card, #fff)); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.enc-vot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.enc-mas { margin-left: 4px; font-size: 12px; color: var(--muted); }
+.enc-pie { margin: 0; font-size: 12px; color: var(--muted); }
+.encuesta.compacta { gap: 10px; min-width: min(380px, calc(100vw - 64px)); }
+.encuesta.compacta .enc-pregunta { font-size: 16px; }
+.msg-encuesta .msg-cerrar { align-self: flex-end; }
+.msg-encuesta { width: min(460px, calc(100vw - 32px)); }
+
+/* ---------- Panel: pestañas Mensajes / Encuestas y formulario de encuesta ---------- */
+.panel-tabs { display: inline-flex; gap: 4px; padding: 3px; margin: 12px 0 4px; background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); align-self: flex-start; }
+.panel-tab { padding: 5px 16px; font: inherit; font-size: 14px; color: var(--text); background: transparent; border: 0; border-radius: calc(var(--radius-sm, 6px) - 2px); cursor: pointer; transition: background-color .2s, color .2s, transform .12s; }
+.panel-tab:hover { background: var(--subtle-hover, var(--subtle)); }
+.panel-tab[aria-selected="true"] { background: var(--accent); color: #fff; }
+.panel-tab:active { transform: scale(.96); }
+.panel-vista[hidden] { display: none; }
+.panel-vista { animation: m-fundido .3s ease both; }
+.enc-ops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.enc-ops li { display: flex; align-items: center; gap: 8px; animation: m-arriba .25s var(--ease-out, ease) both; }
+.enc-ops .f-box { flex: 1; min-width: 0; }
+.enc-n-op { flex: none; width: 20px; text-align: right; font-size: 13px; color: var(--muted); }
+.enc-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.enc-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.panel-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.panel-check input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+.panel-check-desc { margin: -2px 0 0 25px; font-size: 12px; color: var(--muted); }
+.panel-h-badge { display: inline-block; margin-left: 6px; padding: 0 7px; font-size: 11px; border: 1px solid var(--border); border-radius: 999px; }
+.panel-envio-fin { align-items: center; justify-content: space-between; }
+.panel-envio-fin .panel-campo-pie { flex: 1; min-width: 0; margin: 0; }
+.enc-resumen { margin: 0 0 8px; padding-left: 20px; font-size: 14px; }
+.panel-cab h2 { margin: 0; }
+.enc-popup-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.enc-popup-cab .msg-cerrar { padding: 4px 12px; min-height: 0; font-size: 13px; }
+.msg-encuesta { padding-bottom: 16px; }
+.encuesta .enc-av { width: 40px; height: 40px; font-size: 17px; }
+.encuesta .enc-op .enc-vot { width: 24px; height: 24px; font-size: 11px; }
+.panel-tabs { margin: 0 0 14px; }

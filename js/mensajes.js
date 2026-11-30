@@ -67,7 +67,62 @@
         conocidos[m.id] = 1; cola.push(m);
       });
       siguiente();
+      if (st === "usuario") consultarEncuesta();
     }, function () { cargando = false; });
+  }
+  // Encuestas: a los usuarios con sesión se les ofrece votar en una ventana (una sola vez por encuesta)
+  var K_ENC = "encuestas-vistas", buscandoEnc = false;
+  function encVistas() { try { return JSON.parse(localStorage.getItem(K_ENC) || "[]"); } catch (e) { return []; } }
+  function marcarEnc(id) { try { var l = encVistas(); l.push(id); localStorage.setItem(K_ENC, JSON.stringify(l.slice(-30))); } catch (e) { /* nada */ } }
+  function conEncuestas(fn) {
+    if (window.Encuestas) return fn();
+    var s = document.createElement("script"); s.src = "js/encuestas.js"; s.onload = fn; document.head.appendChild(s);
+  }
+  function mostrarEncuesta(p) {
+    var raiz = el("div", "msg-global msg-encuesta");
+    raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-label", tr("Nueva encuesta"));
+    var cab = el("div", "enc-popup-cab");
+    cab.appendChild(el("strong", "", tr("Nueva encuesta")));
+    var cerrarBtn = el("button", "btn secondary msg-cerrar", tr("Más tarde")); cerrarBtn.type = "button";
+    cab.appendChild(cerrarBtn);
+    var cuerpo = el("div", "enc-popup-cuerpo");
+    raiz.append(cab, cuerpo);
+    document.body.appendChild(raiz);
+    actual = { id: p.id, nodo: raiz };
+    marcarEnc(p.id);
+    var cerrado = false, temporizador = null;
+    function cerrar() {
+      if (cerrado) return; cerrado = true; clearTimeout(temporizador);
+      raiz.classList.add("sale");
+      setTimeout(function () { raiz.remove(); actual = null; siguiente(); }, 340);
+    }
+    cerrarBtn.addEventListener("click", cerrar);
+    function pintar(q) {
+      cuerpo.textContent = "";
+      cuerpo.appendChild(window.Encuestas.tarjeta(q, { puedeVotar: true, compacta: true, alVotar: function (r) {
+        if (!r || !r.ok) return;
+        // Tras votar se ven los resultados un momento y se cierra sola
+        A.listarEncuestas().then(function (l) {
+          var q2 = l.ok && (l.items || []).filter(function (x) { return x.id === p.id; })[0];
+          if (q2) pintar(q2);
+          cerrarBtn.textContent = tr("Cerrar");
+          clearTimeout(temporizador); temporizador = setTimeout(cerrar, 3500);
+        });
+      } }));
+    }
+    pintar(p);
+  }
+  function consultarEncuesta() {
+    if (A.estado() !== "usuario" || document.hidden || buscandoEnc || actual || cola.length || /anuncios\.html$/.test(location.pathname)) return; // en Anuncios ya se ve la encuesta
+    buscandoEnc = true;
+    A.encuestaSinVotar().then(function (r) {
+      if (!r || !r.ok || !r.id || encVistas().indexOf(r.id) >= 0) { buscandoEnc = false; return; }
+      return A.listarEncuestas().then(function (l) {
+        var p = l.ok && (l.items || []).filter(function (x) { return x.id === r.id; })[0];
+        if (!p || p.mi_voto || !l.puede_votar || actual) { buscandoEnc = false; return; }
+        conEncuestas(function () { buscandoEnc = false; if (!actual) mostrarEncuesta(p); });
+      });
+    }).then(null, function () { buscandoEnc = false; });
   }
   // Punto en «Anuncios» de la barra cuando hay uno que aún no has visto
   var K_ANUNCIOS = "anuncios-visto";

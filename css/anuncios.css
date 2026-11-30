@@ -28,3 +28,5 @@ a.anuncio-nombre:hover .anuncio-n { text-decoration: underline; }
 .anuncio-texto { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .anuncio-borrar { flex: none; }
 @media (max-width: 480px) { .anuncio { padding: 14px; } }
+.anuncios-seccion { display: flex; flex-direction: column; gap: 10px; margin-bottom: 22px; }
+.anuncios-sub { margin: 4px 0 2px; font-size: 18px; }

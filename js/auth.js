@@ -482,6 +482,15 @@
     no_autorizado: "No tienes permiso para hacer esto.",
     mensaje_vacio: "Escribe un mensaje.",
     mensaje_largo: "El mensaje es demasiado largo (máx. 500 caracteres).",
+    no_existe: "Ya no existe.",
+    pregunta_vacia: "Escribe la pregunta.",
+    pregunta_larga: "La pregunta es demasiado larga (máx. 200 caracteres).",
+    opciones: "Las opciones no son válidas.",
+    opcion_vacia: "Ninguna opción puede estar vacía.",
+    opcion_larga: "Una opción es demasiado larga (máx. 100 caracteres).",
+    opcion_repetida: "Hay opciones repetidas.",
+    pocas_opciones: "Añade al menos 2 opciones.",
+    muchas_opciones: "Puedes añadir hasta 10 opciones.",
     titulo_vacio: "Escribe un título.",
     titulo_largo: "El título es demasiado largo (máx. 80 caracteres).",
     demasiados: "Has enviado demasiados mensajes seguidos. Espera un minuto.",
@@ -565,6 +574,15 @@
   }
   function publicarAnuncio(titulo, texto) { return conSesion("publicar_anuncio", { p_titulo: titulo, p_texto: texto }); }
   function borrarAnuncio(id) { return conSesion("borrar_anuncio", { p_id: id }); }
+  // Encuestas
+  function publicarEncuesta(pregunta, opciones, anonima) { return conSesion("publicar_encuesta", { p_pregunta: pregunta, p_opciones: opciones, p_anonima: !!anonima }); }
+  function listarEncuestas() {
+    var s = leerSesion();
+    return rpc("listar_encuestas", { p_token: s ? s.token : null }).then(function (r) { return r && r.ok ? r : { ok: false, error: "error" }; }, function () { return { ok: false, error: "error" }; });
+  }
+  function votarEncuesta(id, opcion) { return conSesion("votar_encuesta", { p_encuesta: id, p_opcion: opcion }); }
+  function retirarEncuesta(id) { return conSesion("retirar_encuesta", { p_id: id }); }
+  function encuestaSinVotar() { return conSesion("encuesta_sin_votar", {}); }
   function ultimoAnuncio() { return rpc("ultimo_anuncio", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
@@ -786,6 +804,11 @@
     publicarAnuncio: publicarAnuncio,
     borrarAnuncio: borrarAnuncio,
     ultimoAnuncio: ultimoAnuncio,
+    publicarEncuesta: publicarEncuesta,
+    listarEncuestas: listarEncuestas,
+    votarEncuesta: votarEncuesta,
+    retirarEncuesta: retirarEncuesta,
+    encuestaSinVotar: encuestaSinVotar,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

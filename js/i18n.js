@@ -367,6 +367,19 @@
  "El título es demasiado largo (máx. 80 caracteres).": "The title is too long (max. 80 characters)."
 });
 
+  Object.assign(EN, {
+    "Mensajes": "Messages", "Encuestas": "Polls", "Encuesta": "Poll", "Nueva encuesta": "New poll", "Tipo de envío": "Type of post",
+    "Crea una encuesta con varias opciones. Aparece en Anuncios y se le muestra a cada usuario para que vote.": "Create a poll with several options. It appears in Announcements and is shown to each user so they can vote.",
+    "Pregunta:": "Question:", "Escribe la pregunta": "Write the question", "Opciones:": "Options:", "Opción": "Option", "Escribe una opción": "Write an option",
+    "Agregar opción": "Add option", "Quitar opción": "Remove option", "Voto anónimo": "Anonymous vote", "Voto público": "Public vote",
+    "Si está activado, no se mostrarán las fotos de perfil de quienes votan.": "If enabled, the profile photos of voters won't be shown.",
+    "Publicar encuesta": "Publish poll", "Encuesta publicada.": "Poll published.", "Encuestas publicadas": "Published polls",
+    "Esta encuesta se mostrará a todos los usuarios. ¿Publicarla?": "This poll will be shown to all users. Publish it?",
+    "Todavía no hay encuestas.": "There are no polls yet.", "voto": "vote", "votos": "votes", "Más tarde": "Later",
+    "Inicia sesión para votar": "Sign in to vote", "Escribe la pregunta.": "Write the question.", "Ya no existe.": "It no longer exists.",
+    "La pregunta es demasiado larga (máx. 200 caracteres).": "The question is too long (max. 200 characters).", "Las opciones no son válidas.": "The options are not valid.", "Ninguna opción puede estar vacía.": "No option can be empty.", "Una opción es demasiado larga (máx. 100 caracteres).": "An option is too long (max. 100 characters).", "Hay opciones repetidas.": "There are repeated options.", "Añade al menos 2 opciones.": "Add at least 2 options.", "Puedes añadir hasta 10 opciones.": "You can add up to 10 options."
+  });
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);
