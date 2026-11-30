@@ -54,7 +54,7 @@
   function usuarioActual() {
     var s = leerSesion();
     if (!s) return null;
-    return { usuario: s.perfil.usuario, nombre: s.perfil.nombre, rol: s.perfil.rol, avatar: s.perfil.avatar || null };
+    return { id: s.perfil.id || null, usuario: s.perfil.usuario, nombre: s.perfil.nombre, rol: s.perfil.rol, avatar: s.perfil.avatar || null, panel: !!s.perfil.panel };
   }
 
   function estado() {
@@ -479,6 +479,10 @@
   /* ---------- Perfil ampliado, bloqueos y solicitudes ---------- */
   var ERRORES = {
     estado_largo: "El estado es demasiado largo (máx. 60 caracteres).",
+    no_autorizado: "No tienes permiso para hacer esto.",
+    mensaje_vacio: "Escribe un mensaje.",
+    mensaje_largo: "El mensaje es demasiado largo (máx. 500 caracteres).",
+    demasiados: "Has enviado demasiados mensajes seguidos. Espera un minuto.",
     cumple: "La fecha de cumpleaños no es válida.",
     enlace_youtube: "El enlace de YouTube no es válido (debe ser de youtube.com o youtu.be).",
     enlace_spotify: "El enlace de Spotify no es válido (debe ser de spotify.com).",
@@ -547,6 +551,27 @@
   function bloquear(id, valor) { return conSesion("bloquear", { p_id: id, p_valor: !!valor }); }
   function misBloqueados() { return conSesion("mis_bloqueados", {}); }
   function reportarUsuario(id, motivo, imagenes) { return conSesion("reportar_usuario", { p_id: id, p_motivo: motivo, p_imagenes: imagenes || [] }); }
+  // Panel de administración (rango «Administrador» y @yauyo) y mensajes globales
+  function tienePanel() { var u = usuarioActual(); return !!(u && u.panel); }
+  function enviarMensajeGlobal(texto) { return conSesion("enviar_mensaje_global", { p_texto: texto }); }
+  function mensajesPendientes() { return conSesion("mensajes_pendientes", {}); }
+  function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
+  function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
+  function retirarMensaje(id) { return conSesion("retirar_mensaje_global", { p_id: id }); }
+  var ICONO_PANEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>';
+  // Enlace «Panel de administración» en la barra: solo lo ven quienes tienen permiso
+  function actualizarEnlacePanel() {
+    var ya = document.getElementById("enlace-panel"), ok = estado() === "usuario" && tienePanel();
+    if (!ok) { if (ya) ya.remove(); return; }
+    if (ya) return;
+    var ref = document.querySelector('.side-btn[href="temporizador.html"]');
+    var bottom = document.querySelector(".side-btn.bottom");
+    var a = el("a", { class: "side-btn", id: "enlace-panel", href: "panel.html", "aria-label": "Panel de administración", "data-tooltip": "Panel de administración" });
+    a.innerHTML = ICONO_PANEL; a.appendChild(el("span", { class: "label" }, "Panel de administración"));
+    if (/panel\.html$/.test(location.pathname)) a.setAttribute("aria-current", "page");
+    if (ref && ref.parentNode) ref.parentNode.insertBefore(a, ref.nextSibling);
+    else if (bottom) bottom.parentNode.insertBefore(a, bottom);
+  }
   function cambiarEstadoTexto(texto) { return conSesion("cambiar_estado_texto", { p_texto: texto || "" }); }
   function cambiarBannerPos(x, y) { return conSesion("cambiar_banner_pos", { p_x: Math.round(x), p_y: Math.round(y) }); }
   function cambiarBannerColor(valor) { return conSesion("cambiar_banner", { p_banner: valor }); }
@@ -734,6 +759,13 @@
     cambiarBannerColor: cambiarBannerColor,
     colorDe: colorDe,
     cambiarEstadoTexto: cambiarEstadoTexto,
+    tienePanel: tienePanel,
+    enviarMensajeGlobal: enviarMensajeGlobal,
+    mensajesPendientes: mensajesPendientes,
+    descartarMensaje: descartarMensaje,
+    mensajesEnviados: mensajesEnviados,
+    retirarMensaje: retirarMensaje,
+    rellenarAvatar: rellenarAvatar,
     cambiarBannerPos: cambiarBannerPos,
     parseBanner: parseBanner,
     bloquear: bloquear,
@@ -784,6 +816,7 @@
         s.perfil = r.perfil;
         guardar(K_SESION, s);
         actualizarNombres();
+        actualizarEnlacePanel();
       } else if (r.error === "sesion") {
         quitar(K_SESION);
         try { sessionStorage.setItem("aviso", "Tu sesión se cerró (la cuenta ya no existe o expiró)."); } catch (e) { /* nada */ }
@@ -1436,6 +1469,7 @@
     else if (st === "invitado") aplicarRestriccionesDeInvitado();
     else {
       convertirBotonDeCuenta();
+      actualizarEnlacePanel();
       validarSesionEnSegundoPlano();
       // Si un administrador borra la cuenta, la sesión se cierra sola en pocos segundos
       setInterval(function () { if (!document.hidden) validarSesionEnSegundoPlano(); }, 20000);

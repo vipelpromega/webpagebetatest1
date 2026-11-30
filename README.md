@@ -133,3 +133,10 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 - **Reportar usuarios**, **Eliminar cuenta** (tarjeta «Razón») y **Recuperación de cuenta** (en el inicio de sesión, bajo la contraseña) envían una solicitud al panel de administración (sección *Solicitudes*). Los reportes y la recuperación admiten hasta 3 imágenes (PNG, JPG o WebP, reducidas en el navegador); la recuperación exige además correo y teléfono. La recuperación responde igual exista o no la cuenta y admite 3 envíos por hora por IP.
 - **Aviso de inicio de sesión en dispositivo nuevo**: llega como notificación («Fui yo» / «No fui yo»). El primer dispositivo de una cuenta no avisa; actualizar el navegador tampoco cuenta como dispositivo nuevo.
 - Hay que volver a ejecutar `supabase/schema.sql` (es seguro repetirlo).
+
+## Panel de administración y mensajes globales
+
+- Sección **Panel de administración** en la barra (`panel.html`): solo la ven y pueden usarla los usuarios con el rango «Administrador» y la cuenta `@yauyo`. El permiso se comprueba siempre en el servidor (`privado.puede_panel`); ocultar el enlace es solo cosmético.
+- Tarjeta **Mensajes**: se escribe un mensaje (máx. 500 caracteres), se confirma y se envía a todos los usuarios (máx. 5 por minuto). Hay un historial con cuántas personas lo cerraron y un botón «Retirar».
+- Los usuarios lo ven en **cualquier página** como una ventana arriba, un poco abajo y al centro, con la foto, el nombre y los roles de quien lo envió. Se consulta cada 10 s; al pulsar «Entendido» no vuelve a salir. Solo se muestran mensajes de los últimos 3 días y posteriores al registro de la cuenta.
+- SQL: `enviar_mensaje_global`, `mensajes_pendientes`, `descartar_mensaje`, `mensajes_enviados`, `retirar_mensaje_global` (tablas `mensajes_globales` y `mensajes_vistos`, con RLS y sin acceso directo).

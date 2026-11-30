@@ -526,7 +526,7 @@ begin
     'ok', true,
     'token', v_sesion ->> 'token',
     'expira', v_sesion ->> 'expira',
-    'perfil', jsonb_build_object('id', v_id, 'usuario', v_usuario, 'nombre', v_nombre, 'rol', v_rol, 'avatar', nullif(p_avatar, '')));
+    'perfil', jsonb_build_object('id', v_id, 'usuario', v_usuario, 'nombre', v_nombre, 'rol', v_rol, 'avatar', nullif(p_avatar, ''), 'panel', privado.puede_panel(v_id)));
 end $$;
 
 -- 3) Iniciar sesión
@@ -578,7 +578,7 @@ begin
     'ok', true,
     'token', v_sesion ->> 'token',
     'expira', v_sesion ->> 'expira',
-    'perfil', jsonb_build_object('id', v_user.id, 'usuario', v_user.usuario, 'nombre', v_user.nombre, 'rol', v_user.rol, 'avatar', v_user.avatar));
+    'perfil', jsonb_build_object('id', v_user.id, 'usuario', v_user.usuario, 'nombre', v_user.nombre, 'rol', v_user.rol, 'avatar', v_user.avatar, 'panel', privado.puede_panel(v_user.id)));
 end $$;
 
 -- 4) Datos de la sesión actual
@@ -591,7 +591,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'sesion');
   end if;
   return jsonb_build_object('ok', true,
-    'perfil', jsonb_build_object('id', v.id, 'usuario', v.usuario, 'nombre', v.nombre, 'rol', v.rol, 'avatar', v.avatar));
+    'perfil', jsonb_build_object('id', v.id, 'usuario', v.usuario, 'nombre', v.nombre, 'rol', v.rol, 'avatar', v.avatar, 'panel', privado.puede_panel(v.id)));
 end $$;
 
 -- 5) Cambiar el nombre de visualización
@@ -2715,6 +2715,123 @@ begin
 end $$;
 
 revoke all on function public.guardar_perfil(text, text, text, text, text, text) from public, anon, authenticated;
+-- ---------------------------------------------------------------------
+--  Panel de administración de la página principal y mensajes globales
+-- ---------------------------------------------------------------------
+-- Pueden usarlo los usuarios con el rango «Administrador» y la cuenta @yauyo
+create or replace function privado.puede_panel(p_uid uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.usuarios u
+                  where u.id = p_uid and not u.suspendida
+                    and (u.es_admin_web or lower(u.usuario) = 'yauyo'))
+$$;
+
+create table if not exists public.mensajes_globales (
+  id     uuid primary key default gen_random_uuid(),
+  de     uuid not null references public.usuarios (id) on delete cascade,
+  texto  text not null check (char_length(texto) between 1 and 500),
+  creado timestamptz not null default now()
+);
+create index if not exists mensajes_globales_creado_idx on public.mensajes_globales (creado desc);
+alter table public.mensajes_globales enable row level security;
+create table if not exists public.mensajes_vistos (
+  usuario uuid not null references public.usuarios (id) on delete cascade,
+  mensaje uuid not null references public.mensajes_globales (id) on delete cascade,
+  primary key (usuario, mensaje)
+);
+alter table public.mensajes_vistos enable row level security;
+
+create or replace function public.enviar_mensaje_global(p_token text, p_texto text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text; n uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  t := btrim(regexp_replace(coalesce(p_texto, ''), '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', '', 'g'));
+  if t = '' then return jsonb_build_object('ok', false, 'error', 'mensaje_vacio'); end if;
+  if char_length(t) > 500 then return jsonb_build_object('ok', false, 'error', 'mensaje_largo'); end if;
+  if (select count(*) from public.mensajes_globales m where m.de = v.id and m.creado > now() - interval '1 minute') >= 5 then
+    return jsonb_build_object('ok', false, 'error', 'demasiados');
+  end if;
+  insert into public.mensajes_globales (de, texto) values (v.id, t) returning id into n;
+  perform privado.evento('mensaje_global', jsonb_build_object('usuario', v.usuario));
+  return jsonb_build_object('ok', true, 'id', n);
+end $$;
+
+-- Mensajes que esta persona aún no ha cerrado (solo de los últimos 3 días y posteriores a su registro)
+create or replace function public.mensajes_pendientes(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(x order by x_creado) from (
+      select jsonb_build_object('id', m.id, 'texto', m.texto, 'creado', m.creado,
+               'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'avatar', u.avatar, 'usuario', u.usuario,
+                       'admin', u.es_admin_web, 'fundador', u.es_fundador, 'roles', privado.roles_de(u.id))) as x,
+             m.creado as x_creado
+        from public.mensajes_globales m
+        join public.usuarios u on u.id = m.de
+       where m.creado > now() - interval '3 days' and m.creado >= v.creado
+         and not exists (select 1 from public.mensajes_vistos mv where mv.usuario = v.id and mv.mensaje = m.id)
+       order by m.creado limit 5) q), '[]'::jsonb));
+end $$;
+
+create or replace function public.descartar_mensaje(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  insert into public.mensajes_vistos (usuario, mensaje)
+  select v.id, m.id from public.mensajes_globales m where m.id = p_id
+  on conflict do nothing;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Historial para quienes administran (con cuántas personas ya lo cerraron)
+create or replace function public.mensajes_enviados(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true, 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', m.id, 'texto', m.texto, 'creado', m.creado, 'de_usuario', u.usuario, 'de_nombre', u.nombre,
+             'vistos', (select count(*) from public.mensajes_vistos mv where mv.mensaje = m.id)) order by m.creado desc)
+      from (select * from public.mensajes_globales order by creado desc limit 10) m
+      join public.usuarios u on u.id = m.de), '[]'::jsonb));
+end $$;
+
+-- Retirar un mensaje (deja de mostrarse a quien aún no lo ha visto)
+create or replace function public.retirar_mensaje_global(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.mensajes_globales where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function privado.puede_panel(uuid) from public, anon, authenticated;
+revoke all on function public.enviar_mensaje_global(text, text) from public, anon, authenticated;
+revoke all on function public.mensajes_pendientes(text) from public, anon, authenticated;
+revoke all on function public.descartar_mensaje(text, uuid) from public, anon, authenticated;
+revoke all on function public.mensajes_enviados(text) from public, anon, authenticated;
+revoke all on function public.retirar_mensaje_global(text, uuid) from public, anon, authenticated;
+grant execute on function public.enviar_mensaje_global(text, text) to anon, authenticated;
+grant execute on function public.mensajes_pendientes(text) to anon, authenticated;
+grant execute on function public.descartar_mensaje(text, uuid) to anon, authenticated;
+grant execute on function public.mensajes_enviados(text) to anon, authenticated;
+grant execute on function public.retirar_mensaje_global(text, uuid) to anon, authenticated;
+
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_banner_pos(text, int, int) from public, anon, authenticated;
 revoke all on function public.cambiar_estado_texto(text, text) from public, anon, authenticated;

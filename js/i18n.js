@@ -320,6 +320,28 @@
  "Ángulo:": "Angle:"
 });
 
+  Object.assign(EN, {
+ "Panel de administración": "Administration panel",
+ "Herramientas para quienes administran la página principal": "Tools for those who manage the main site",
+ "Sin acceso": "No access",
+ "Esta sección es solo para usuarios con el rango «Administrador».": "This section is only for users with the “Administrator” rank.",
+ "Mensajes": "Messages",
+ "Escribe un mensaje y envíalo a todos los usuarios. Les aparecerá arriba, en el centro, en la página donde estén, con tu foto, tu nombre y tus roles.": "Write a message and send it to all users. It will appear at the top center of whatever page they are on, with your photo, name and roles.",
+ "Escribe el mensaje para todos los usuarios": "Write the message for all users",
+ "Enviar a todos": "Send to everyone",
+ "Enviados recientemente": "Recently sent",
+ "Todavía no has enviado mensajes.": "You haven't sent any messages yet.",
+ "lo cerraron": "dismissed by",
+ "Retirar": "Withdraw",
+ "Este mensaje se mostrará a todos los usuarios. ¿Enviarlo?": "This message will be shown to all users. Send it?",
+ "Enviar mensaje global": "Send global message",
+ "Mensaje enviado.": "Message sent.",
+ "Mensaje global": "Global message",
+ "Entendido": "Got it",
+ "El mensaje es demasiado largo (máx. 500 caracteres).": "The message is too long (max. 500 characters).",
+ "Has enviado demasiados mensajes seguidos. Espera un minuto.": "You have sent too many messages in a row. Wait a minute."
+});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

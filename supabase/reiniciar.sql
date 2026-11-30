@@ -2,7 +2,7 @@
 -- Conserva la tabla `admins` (tu autorización del panel).
 -- OJO: también borra la contraseña maestra (hay que volver a fijarla).
 -- Después ejecuta schema.sql para volver a crear todo.
-drop table if exists public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
+drop table if exists public.mensajes_vistos, public.mensajes_globales, public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
                      public.intentos, public.auditoria, public.usuario_roles, public.roles cascade;
 drop schema if exists privado cascade;
 
@@ -70,6 +70,11 @@ drop function if exists public.admin_consola(text);
 drop function if exists public.guardar_perfil(text, text, text, text, text, text);
 drop function if exists public.cambiar_banner(text, text);
 drop function if exists public.cambiar_banner_pos(text, int, int);
+drop function if exists public.enviar_mensaje_global(text, text);
+drop function if exists public.mensajes_pendientes(text);
+drop function if exists public.descartar_mensaje(text, uuid);
+drop function if exists public.mensajes_enviados(text);
+drop function if exists public.retirar_mensaje_global(text, uuid);
 drop function if exists public.cambiar_estado_texto(text, text);
 drop function if exists public.mi_perfil_extra(text);
 drop function if exists public.bloquear(text, uuid, boolean);
