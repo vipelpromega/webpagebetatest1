@@ -14,7 +14,7 @@
   var EN = {
     // Barra y páginas
     "Expandir": "Expand", "Contraer": "Collapse", "Expandir barra": "Expand sidebar", "Contraer barra": "Collapse sidebar",
-    "Principal": "Home", "Casa": "Home", "Temporizador": "Timer", "Configuración": "Settings", "Navegación principal": "Main navigation",
+    "Principal": "Home", "Casa": "Home", "Temporizador": "Timer", "Eventos": "Events", "Temporizadores": "Timers", "Todavía no hay eventos.": "There are no events yet.", "Mostrar subcategorías de Eventos": "Show Events subcategories", "Ocultar subcategorías de Eventos": "Hide Events subcategories", "Configuración": "Settings", "Navegación principal": "Main navigation",
     "Usa la barra de la izquierda para moverte entre páginas": "Use the sidebar on the left to move between pages",
     "Esta es la página principal. Pronto agregaremos más funciones.": "This is the main page. More features are coming soon.",
     "invitado": "guest", "Personaliza la página": "Customize the page", "Cuenta regresiva simple": "Simple countdown",

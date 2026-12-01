@@ -596,7 +596,7 @@
     var ya = document.getElementById("enlace-panel"), ok = estado() === "usuario" && tienePanel();
     if (!ok) { if (ya) ya.remove(); return; }
     if (ya) return;
-    var ref = document.querySelector('.side-btn[href="temporizador.html"]');
+    var ref = document.getElementById("grupo-eventos") || document.querySelector('.side-btn[href="eventos.html"]');
     var bottom = document.querySelector(".side-btn.bottom");
     var a = el("a", { class: "side-btn", id: "enlace-panel", href: "panel.html", "aria-label": "Panel de administración", "data-tooltip": "Panel de administración" });
     a.innerHTML = ICONO_PANEL; a.appendChild(el("span", { class: "label" }, "Panel de administración"));
@@ -1171,6 +1171,9 @@
       candado.innerHTML = ICONO_CANDADO;
       a.appendChild(candado);
     });
+
+    // Sin cuenta tampoco hay subcategorías desplegables
+    document.querySelectorAll(".side-flecha, .side-sub").forEach(function (n) { n.remove(); });
 
     // Aviso en lugar del contenido de las páginas restringidas
     if (document.body.getAttribute("data-acceso") === "miembro") {

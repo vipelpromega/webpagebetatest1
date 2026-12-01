@@ -30,7 +30,7 @@
     const m = Math.floor((total % 3600) / 60);
     const s = total % 60;
     display.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
-    document.title = running ? `${display.textContent} · Temporizador` : "Temporizador";
+    document.title = running ? `${display.textContent} · Temporizador` : "Eventos";
   }
 
   function setInputsDisabled(disabled) {

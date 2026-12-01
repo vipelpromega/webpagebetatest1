@@ -170,7 +170,6 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .panel-duracion { width: 160px; }
 .vivo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .vivo-item { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); animation: m-arriba .35s var(--ease-out, ease) both; transition: opacity .3s, transform .3s; }
-.vivo-item.sale { opacity: 0; transform: translateY(-8px); }
 .vivo-fin { align-self: flex-end; }
 body.panel-ancho { --content-w: 1120px; }
 .msg-encuesta.min { width: min(236px, calc(100vw - 100px)); }
@@ -180,3 +179,10 @@ body.panel-ancho { --content-w: 1120px; }
 .enc-vot { margin-left: -5px; }
 .enc-mas { margin-left: -5px; }
 .msg-encuesta.min .enc-vot, .msg-encuesta.min .enc-mas { margin-left: -4px; }
+/* Las tarjetas del panel se mueven y cambian de tamaño con animación */
+.panel-rejilla > .card.ajustando { overflow: hidden; }
+.panel-rejilla > .card { will-change: auto; }
+.enc-ops li.sale { animation: enc-op-sale .16s ease-in both; }
+@keyframes enc-op-sale { to { opacity: 0; transform: translateX(12px); } }
+.vivo-item.sale { animation: vivo-sale .3s cubic-bezier(.7, 0, .84, 0) both; pointer-events: none; }
+@keyframes vivo-sale { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-10px) scale(.97); } }

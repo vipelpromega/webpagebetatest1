@@ -89,10 +89,37 @@
     $("mensaje-form").addEventListener("submit", function (e) { e.preventDefault(); enviar(); });
     ajustar();
 
+    // ---------- Animación de las tarjetas al moverse o cambiar de tamaño (técnica FLIP) ----------
+    var sinMovimiento = function () { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; };
+    var rejilla = $("panel-contenido");
+    function cambiar(fn) {
+      var tarjetas = Array.prototype.slice.call(rejilla.children).filter(function (n) { return n.classList.contains("card"); });
+      var antes = tarjetas.map(function (c) { return { c: c, visible: !c.hidden, r: c.hidden ? null : c.getBoundingClientRect() }; });
+      fn();
+      if (sinMovimiento() || !rejilla.animate) return;
+      antes.forEach(function (a) {
+        var c = a.c; if (c.hidden) return;
+        if (!a.visible) { // tarjeta nueva: entra con suavidad
+          c.animate([{ opacity: 0, transform: "translateY(16px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.16, 1, .3, 1)" });
+          return;
+        }
+        var d = c.getBoundingClientRect(), r = a.r;
+        if (Math.abs(r.left - d.left) < 1 && Math.abs(r.top - d.top) < 1 && Math.abs(r.width - d.width) < 1 && Math.abs(r.height - d.height) < 1) return;
+        c.getAnimations().forEach(function (an) { if (an.id === "ajuste") an.cancel(); });
+        c.classList.add("ajustando");
+        var an = c.animate([
+          { transform: "translate(" + (r.left - d.left) + "px," + (r.top - d.top) + "px)", width: r.width + "px", height: r.height + "px" },
+          { transform: "none", width: d.width + "px", height: d.height + "px" }
+        ], { duration: 420, easing: "cubic-bezier(.16, 1, .3, 1)" });
+        an.id = "ajuste";
+        an.onfinish = an.oncancel = function () { c.classList.remove("ajustando"); };
+      });
+    }
+
     // ---------- Pestañas Mensajes / Encuestas ----------
     var tabs = [$("tab-mensajes"), $("tab-encuestas")], vistas = [$("vista-mensajes"), $("vista-encuestas")];
     function elegir(i, foco) {
-      tabs.forEach(function (b, k) { b.setAttribute("aria-selected", k === i ? "true" : "false"); b.tabIndex = k === i ? 0 : -1; vistas[k].hidden = k !== i; });
+      cambiar(function () { tabs.forEach(function (b, k) { b.setAttribute("aria-selected", k === i ? "true" : "false"); b.tabIndex = k === i ? 0 : -1; vistas[k].hidden = k !== i; }); });
       vistaEncuestas = i === 1; if (typeof hayVivas === "function") hayVivas();
       if (foco) tabs[i].focus();
     }
@@ -126,12 +153,13 @@
       q.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       q.addEventListener("click", function () {
         if (ops.children.length <= MIN) return;
-        li.remove(); numerar();
+        li.classList.add("sale");
+        setTimeout(function () { cambiar(function () { li.remove(); numerar(); }); }, 160);
       });
       inp.addEventListener("keydown", function (e) {
         if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); var sig = li.nextElementSibling; if (sig) sig.querySelector("input").focus(); else if (ops.children.length < MAX) nuevaOpcion(true); }
       });
-      li.append(n, box, q); ops.appendChild(li); numerar();
+      cambiar(function () { li.append(n, box, q); ops.appendChild(li); numerar(); });
       if (foco) inp.focus();
     }
     function reiniciarEncuesta() {
@@ -187,9 +215,24 @@
     var vivo = $("tarjeta-vivo"), vivoLista = $("vivo-lista"), vivas = {}, vistaEncuestas = false;
     function quitarViva(id, ms) {
       var v = vivas[id]; if (!v || v.saliendo) return; v.saliendo = true;
-      setTimeout(function () { v.li.classList.add("sale"); setTimeout(function () { v.li.remove(); delete vivas[id]; hayVivas(); }, 300); }, ms || 0);
+      setTimeout(function () {
+        v.li.classList.add("sale"); // se desvanece y luego la tarjeta se ajusta
+        setTimeout(function () { cambiar(function () { v.li.remove(); delete vivas[id]; }); hayVivas(); }, sinMovimiento() ? 0 : 320);
+      }, ms || 0);
     }
-    function hayVivas() { vivo.hidden = !(vistaEncuestas && Object.keys(vivas).length); }
+    var saliendoVivo = null;
+    function hayVivas() {
+      var quiere = vistaEncuestas && Object.keys(vivas).length > 0;
+      if (quiere) {
+        if (saliendoVivo) { saliendoVivo.cancel(); saliendoVivo = null; }
+        if (vivo.hidden) cambiar(function () { vivo.hidden = false; });
+      } else if (!vivo.hidden && !saliendoVivo) {
+        if (sinMovimiento() || !vivo.animate) { cambiar(function () { vivo.hidden = true; }); return; }
+        // La tarjeta se desvanece y, al irse, la de crear encuestas se ensancha con animación
+        var an = saliendoVivo = vivo.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-12px) scale(.98)" }], { duration: 280, easing: "cubic-bezier(.7, 0, .84, 0)", fill: "forwards" });
+        an.onfinish = function () { saliendoVivo = null; cambiar(function () { vivo.hidden = true; }); an.cancel(); };
+      }
+    }
     function consultarVivas() {
       if (!A.tienePanel() || document.hidden || !window.Encuestas) return;
       A.listarEncuestas().then(function (r) {
@@ -210,8 +253,7 @@
               tj.finalizar(true); quitarViva(e.id, 3500);
             });
           });
-          li.append(tj, fin); vivoLista.appendChild(li);
-          vivas[e.id] = { li: li, tarjeta: tj, boton: fin, saliendo: false };
+          cambiar(function () { li.append(tj, fin); vivoLista.appendChild(li); vivas[e.id] = { li: li, tarjeta: tj, boton: fin, saliendo: false }; });
         });
         Object.keys(vivas).forEach(function (id) { if (!ids[id]) quitarViva(id); }); // retirada
         hayVivas();

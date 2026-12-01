@@ -7,7 +7,7 @@ cualquier dispositivo.
 ## Páginas
 
 - **Casa** (`index.html`): página principal.
-- **Temporizador** (`temporizador.html`): cuenta regresiva. Solo para usuarios registrados.
+- **Eventos** (`eventos.html`, antes «Temporizador»): en la barra lateral tiene una flecha (solo visible con la barra extendida) que despliega una lista con viñetas: **Temporizadores** (`#temporizadores`, la cuenta regresiva) y **Eventos** (`#eventos`, por ahora sin eventos). Solo para usuarios registrados. `temporizador.html` redirige a la nueva página.
 - **Configuración** (`configuracion.html`): tema claro/oscuro y cuenta (nombre de visualización,
   cerrar sesión).
 
@@ -18,7 +18,7 @@ Al entrar aparece una pantalla que pide un **código de administrador**:
 1. Con un código válido → registro (nombre de visualización, nombre de usuario y contraseña).
    Cada código **se puede usar una sola vez**.
 2. "Ya tengo cuenta" → inicio de sesión (funciona desde cualquier dispositivo).
-3. "Entrar como invitado" → acceso limitado (por ahora el Temporizador está bloqueado).
+3. "Entrar como invitado" → acceso limitado (por ahora Eventos está bloqueado).
 
 Los códigos **no se generan en esta web**, sino en el **panel de administración** (página aparte y
 privada, repositorio `adminwebpagetest1`). Allí un administrador autorizado (inicio de sesión con
@@ -156,3 +156,5 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 - Cada opción muestra el **porcentaje junto a su nombre** y una barra de resultados. El voto se refleja al instante y se confirma por detrás. Si el voto es **público** se ven hasta **4 fotos** de quienes votaron y un «+N» con el resto; si es **anónimo** el servidor nunca envía quién votó. Se puede cambiar el voto hasta que termine.
 - Las encuestas **no** aparecen en «Anuncios» (ni cambian su punto de novedades).
 - SQL: `publicar_encuesta` (con `p_segundos`), `listar_encuestas` (pública), `votar_encuesta`, `finalizar_encuesta`, `retirar_encuesta`, `encuesta_sin_votar` (tablas `encuestas`, `encuesta_opciones`, `encuesta_votos` con RLS). El tiempo se calcula con la hora del servidor.
+
+- Panel de administración: las tarjetas se mueven y cambian de tamaño con animación (al agregar opciones, cambiar de pestaña o aparecer/desaparecer «Encuestas en vivo»); una encuesta cerrada se desvanece antes de irse.

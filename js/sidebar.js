@@ -39,5 +39,25 @@
     });
 
     sync();
+
+    // Subcategorías de «Eventos»: lista desplegable con una flecha que solo se ve con la barra extendida
+    var grupo = document.getElementById("grupo-eventos"), flecha = document.getElementById("flecha-eventos");
+    if (grupo && flecha) {
+      var KG = "sub-eventos", enPagina = /eventos\.html$/.test(location.pathname);
+      var abierto = false;
+      try { abierto = localStorage.getItem(KG) === "1"; } catch (e) { /* sin almacenamiento */ }
+      function pintar() {
+        grupo.classList.toggle("abierto", abierto);
+        flecha.setAttribute("aria-expanded", String(abierto));
+        var t = abierto ? "Ocultar subcategorías de Eventos" : "Mostrar subcategorías de Eventos";
+        flecha.setAttribute("aria-label", t);
+      }
+      if (enPagina && !abierto) { abierto = true; }
+      pintar();
+      flecha.addEventListener("click", function () {
+        abierto = !abierto; pintar();
+        try { localStorage.setItem(KG, abierto ? "1" : "0"); } catch (e) { /* sin almacenamiento */ }
+      });
+    }
   });
 })();
