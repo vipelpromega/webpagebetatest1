@@ -2948,6 +2948,7 @@ create table if not exists public.encuestas (
   anonima  boolean not null default false,
   creado   timestamptz not null default now()
 );
+alter table public.encuestas add column if not exists cierra timestamptz;
 create index if not exists encuestas_creado_idx on public.encuestas (creado desc);
 alter table public.encuestas enable row level security;
 create table if not exists public.encuesta_opciones (
@@ -2969,7 +2970,8 @@ create index if not exists encuesta_votos_opcion_idx on public.encuesta_votos (o
 alter table public.encuesta_votos enable row level security;
 
 -- p_opciones: lista JSON de textos (2 a 10, sin repetir)
-create or replace function public.publicar_encuesta(p_token text, p_pregunta text, p_opciones jsonb, p_anonima boolean default false)
+drop function if exists public.publicar_encuesta(text, text, jsonb, boolean);
+create or replace function public.publicar_encuesta(p_token text, p_pregunta text, p_opciones jsonb, p_anonima boolean default false, p_minutos int default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; q text; ops text[] := '{}'; o text; n uuid; i int := 0;
 begin
@@ -2989,10 +2991,11 @@ begin
   end loop;
   if coalesce(array_length(ops, 1), 0) < 2 then return jsonb_build_object('ok', false, 'error', 'pocas_opciones'); end if;
   if array_length(ops, 1) > 10 then return jsonb_build_object('ok', false, 'error', 'muchas_opciones'); end if;
+  if p_minutos is not null and (p_minutos < 1 or p_minutos > 10080) then return jsonb_build_object('ok', false, 'error', 'duracion'); end if;
   if (select count(*) from public.encuestas e where e.de = v.id and e.creado > now() - interval '10 minutes') >= 5 then
     return jsonb_build_object('ok', false, 'error', 'demasiados');
   end if;
-  insert into public.encuestas (de, pregunta, anonima) values (v.id, q, coalesce(p_anonima, false)) returning id into n;
+  insert into public.encuestas (de, pregunta, anonima, cierra) values (v.id, q, coalesce(p_anonima, false), case when p_minutos is null then null else now() + make_interval(mins => p_minutos) end) returning id into n;
   foreach o in array ops loop
     i := i + 1;
     insert into public.encuesta_opciones (encuesta, texto, orden) values (n, o, i);
@@ -3014,6 +3017,7 @@ begin
       select jsonb_agg(x order by x_creado desc) from (
         select jsonb_build_object(
                  'id', e.id, 'pregunta', e.pregunta, 'anonima', e.anonima, 'creado', e.creado,
+                 'cierra', e.cierra, 'cerrada', e.cierra is not null and e.cierra <= now(), 'ahora', now(),
                  'mi_voto', (select ev.opcion from public.encuesta_votos ev where ev.encuesta = e.id and ev.usuario = v.id),
                  'total', (select count(*) from public.encuesta_votos ev where ev.encuesta = e.id),
                  'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'avatar', u.avatar, 'usuario', u.usuario,
@@ -3045,6 +3049,9 @@ begin
   if not exists (select 1 from public.encuesta_opciones op where op.id = p_opcion and op.encuesta = p_encuesta) then
     return jsonb_build_object('ok', false, 'error', 'no_existe');
   end if;
+  if exists (select 1 from public.encuestas e where e.id = p_encuesta and e.cierra is not null and e.cierra <= now()) then
+    return jsonb_build_object('ok', false, 'error', 'cerrada');
+  end if;
   insert into public.encuesta_votos (encuesta, usuario, opcion) values (p_encuesta, v.id, p_opcion)
   on conflict (encuesta, usuario) do update set opcion = excluded.opcion, creado = now();
   return jsonb_build_object('ok', true);
@@ -3071,19 +3078,19 @@ begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   select * into e from public.encuestas x
-   where x.de <> v.id and x.creado > now() - interval '3 days' and x.creado >= v.creado
+   where x.de <> v.id and (x.cierra is null or x.cierra > now()) and x.creado > now() - interval '3 days' and x.creado >= v.creado
      and not exists (select 1 from public.encuesta_votos ev where ev.encuesta = x.id and ev.usuario = v.id)
    order by x.creado desc limit 1;
   return jsonb_build_object('ok', true, 'id', e.id);
 end $$;
 
 
-revoke all on function public.publicar_encuesta(text, text, jsonb, boolean) from public, anon, authenticated;
+revoke all on function public.publicar_encuesta(text, text, jsonb, boolean, int) from public, anon, authenticated;
 revoke all on function public.listar_encuestas(text) from public, anon, authenticated;
 revoke all on function public.votar_encuesta(text, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.retirar_encuesta(text, uuid) from public, anon, authenticated;
 revoke all on function public.encuesta_sin_votar(text) from public, anon, authenticated;
-grant execute on function public.publicar_encuesta(text, text, jsonb, boolean) to anon, authenticated;
+grant execute on function public.publicar_encuesta(text, text, jsonb, boolean, int) to anon, authenticated;
 grant execute on function public.listar_encuestas(text) to anon, authenticated;
 grant execute on function public.votar_encuesta(text, uuid, uuid) to anon, authenticated;
 grant execute on function public.retirar_encuesta(text, uuid) to anon, authenticated;

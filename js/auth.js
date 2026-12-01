@@ -483,6 +483,8 @@
     mensaje_vacio: "Escribe un mensaje.",
     mensaje_largo: "El mensaje es demasiado largo (máx. 500 caracteres).",
     no_existe: "Ya no existe.",
+    cerrada: "Esta encuesta ya terminó.",
+    duracion: "La duración debe estar entre 1 minuto y 7 días.",
     pregunta_vacia: "Escribe la pregunta.",
     pregunta_larga: "La pregunta es demasiado larga (máx. 200 caracteres).",
     opciones: "Las opciones no son válidas.",
@@ -575,7 +577,7 @@
   function publicarAnuncio(titulo, texto) { return conSesion("publicar_anuncio", { p_titulo: titulo, p_texto: texto }); }
   function borrarAnuncio(id) { return conSesion("borrar_anuncio", { p_id: id }); }
   // Encuestas
-  function publicarEncuesta(pregunta, opciones, anonima) { return conSesion("publicar_encuesta", { p_pregunta: pregunta, p_opciones: opciones, p_anonima: !!anonima }); }
+  function publicarEncuesta(pregunta, opciones, anonima, minutos) { return conSesion("publicar_encuesta", { p_pregunta: pregunta, p_opciones: opciones, p_anonima: !!anonima, p_minutos: minutos || null }); }
   function listarEncuestas() {
     var s = leerSesion();
     return rpc("listar_encuestas", { p_token: s ? s.token : null }).then(function (r) { return r && r.ok ? r : { ok: false, error: "error" }; }, function () { return { ok: false, error: "error" }; });

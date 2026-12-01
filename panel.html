@@ -103,6 +103,13 @@
               <button class="btn secondary enc-add" id="encuesta-agregar" type="button">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Agregar opción</span>
               </button>
+              <span class="f-label" id="encuesta-dur-etiqueta">Termina en:</span>
+              <div class="panel-duracion" role="group" aria-labelledby="encuesta-dur-etiqueta">
+                <div class="f-box" id="encuesta-dur-caja" hidden><input class="f-input" id="encuesta-dur" type="number" min="1" max="10080" value="1" inputmode="numeric" aria-label="Cantidad"></div>
+                <div class="f-box"><select class="f-input" id="encuesta-dur-unidad" aria-label="Unidad de tiempo">
+                  <option value="0">Sin límite</option><option value="1">Minutos</option><option value="60">Horas</option><option value="1440">Días</option>
+                </select></div>
+              </div>
               <label class="panel-check"><input type="checkbox" id="encuesta-anonima"><span>Voto anónimo</span></label>
               <p class="panel-check-desc">Si está activado, no se mostrarán las fotos de perfil de quienes votan.</p>
               <div class="panel-envio panel-envio-fin">

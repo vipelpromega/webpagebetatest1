@@ -22,7 +22,7 @@
         if (!r.ok) return;
         var items = r.items || [];
         var h = (r.puede_votar ? "1" : "0") + items.map(function (e) {
-          return e.id + ":" + (e.mi_voto || "") + ":" + e.opciones.map(function (o) { return o.votos; }).join("-");
+          return e.id + ":" + (e.mi_voto || "") + ":" + (e.cerrada ? "c" : "") + ":" + e.opciones.map(function (o) { return o.votos; }).join("-");
         }).join(",");
         if (items[0]) { try { var v = localStorage.getItem(K_VISTO); if (!v || new Date(items[0].creado) > new Date(v)) localStorage.setItem(K_VISTO, items[0].creado); } catch (e) { /* nada */ } }
         encSec.hidden = items.length === 0;
@@ -32,7 +32,7 @@
         encLista.textContent = "";
         items.forEach(function (p) {
           var li = el("li", "anuncio anuncio-encuesta");
-          li.appendChild(window.Encuestas.tarjeta(p, { puedeVotar: !!r.puede_votar, alVotar: function () { cargarEncuestas(true); } }));
+          li.appendChild(window.Encuestas.tarjeta(p, { puedeVotar: !!r.puede_votar, alVotar: function () { cargarEncuestas(true); }, alTerminar: function () { cargarEncuestas(true); } }));
           encLista.appendChild(li);
         });
       });

@@ -135,8 +135,10 @@
     }
     function reiniciarEncuesta() {
       ops.textContent = ""; nuevaOpcion(); nuevaOpcion();
-      $("encuesta-pregunta").value = ""; $("encuesta-anonima").checked = false;
+      $("encuesta-pregunta").value = ""; $("encuesta-anonima").checked = false; durUni.value = "0"; durCaja.hidden = true; durNum.value = "1";
     }
+    var durCaja = $("encuesta-dur-caja"), durNum = $("encuesta-dur"), durUni = $("encuesta-dur-unidad");
+    durUni.addEventListener("change", function () { durCaja.hidden = durUni.value === "0"; if (!durCaja.hidden) durNum.focus(); });
     reiniciarEncuesta();
     agregar.addEventListener("click", function () { nuevaOpcion(true); });
     [$("encuesta-pregunta"), $("encuesta-anonima")].forEach(function (e) { e.addEventListener("input", function () { eok.textContent = ""; }); });
@@ -146,6 +148,12 @@
       var preg = $("encuesta-pregunta").value.trim();
       var valores = Array.prototype.map.call(ops.querySelectorAll("input"), function (i) { return i.value.trim(); });
       var anonima = $("encuesta-anonima").checked;
+      var minutos = null;
+      if (durUni.value !== "0") {
+        var n = Math.floor(Number(durNum.value));
+        minutos = n * Number(durUni.value);
+        if (!(n >= 1) || minutos > 10080) { eerr.textContent = A.textoError("duracion"); durNum.focus(); return; }
+      }
       if (!preg) { eerr.textContent = A.textoError("pregunta_vacia"); $("encuesta-pregunta").focus(); return; }
       var llenas = valores.filter(Boolean);
       if (llenas.length < MIN) { eerr.textContent = A.textoError("pocas_opciones"); return; }
@@ -160,7 +168,7 @@
       var cita = document.createElement("p"); cita.className = "msg-texto"; cita.textContent = preg;
       var ul = document.createElement("ul"); ul.className = "enc-resumen";
       llenas.forEach(function (o) { var li = document.createElement("li"); li.textContent = o; ul.appendChild(li); });
-      var tipo = document.createElement("p"); tipo.className = "nota"; tipo.textContent = anonima ? t("Voto anónimo") : t("Voto público");
+      var tipo = document.createElement("p"); tipo.className = "nota"; tipo.textContent = (anonima ? t("Voto anónimo") : t("Voto público")) + (minutos ? " · " + t("Termina en") + " " + n + " " + t(durUni.options[durUni.selectedIndex].text).toLowerCase() : "");
       var no = document.createElement("button"); no.type = "button"; no.className = "btn secondary"; no.textContent = t("Cancelar");
       var si = document.createElement("button"); si.type = "button"; si.className = "btn"; si.textContent = t("Publicar encuesta");
       var fila = document.createElement("div"); fila.className = "clave-botones"; fila.append(no, si);
@@ -169,7 +177,7 @@
       no.addEventListener("click", tj.cerrar);
       si.addEventListener("click", function () {
         si.disabled = true; ebtn.disabled = true;
-        A.publicarEncuesta(preg, llenas, anonima).then(function (r) {
+        A.publicarEncuesta(preg, llenas, anonima, minutos).then(function (r) {
           ebtn.disabled = false; tj.cerrar();
           if (!r.ok) { eerr.textContent = A.textoError(r.error); return; }
           reiniciarEncuesta(); eok.textContent = t("Encuesta publicada."); refrescarEncuestas();
@@ -188,7 +196,7 @@
         var li = document.createElement("li");
         var tx = document.createElement("div"); tx.className = "panel-h-texto"; tx.textContent = e.pregunta;
         var meta = document.createElement("span"); meta.className = "panel-h-meta";
-        meta.textContent = fecha(e.creado) + " · " + e.total + " " + t(e.total === 1 ? "voto" : "votos") + " · " + t(e.anonima ? "Voto anónimo" : "Voto público");
+        meta.textContent = fecha(e.creado) + " · " + e.total + " " + t(e.total === 1 ? "voto" : "votos") + " · " + t(e.anonima ? "Voto anónimo" : "Voto público") + (e.cierra ? " · " + t(e.cerrada ? "Finalizada" : "Termina") + " " + fecha(e.cierra) : "");
         tx.appendChild(meta);
         var b = document.createElement("button"); b.type = "button"; b.className = "btn secondary"; b.textContent = t("Retirar");
         b.addEventListener("click", function () {

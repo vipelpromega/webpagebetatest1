@@ -134,3 +134,12 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .encuesta .enc-av { width: 40px; height: 40px; font-size: 17px; }
 .encuesta .enc-op .enc-vot { width: 24px; height: 24px; font-size: 11px; }
 .panel-tabs { margin: 0 0 14px; }
+/* Línea de tiempo de la encuesta */
+.enc-tiempo { display: flex; flex-direction: column; gap: 6px; }
+.enc-restante { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.msg-barra.enc-barra { position: relative; left: auto; right: auto; bottom: auto; border-radius: 999px; overflow: hidden; }
+.encuesta.terminada .enc-op { cursor: default; }
+.encuesta.terminada .enc-restante { color: var(--accent); }
+.panel-duracion { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.panel-duracion .f-box { width: 90px; }
+.panel-duracion select.f-input { width: auto; min-width: 130px; }

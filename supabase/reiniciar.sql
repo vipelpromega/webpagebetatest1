@@ -78,6 +78,7 @@ drop function if exists public.listar_anuncios(text);
 drop function if exists public.borrar_anuncio(text, uuid);
 drop function if exists public.ultimo_anuncio();
 drop function if exists public.publicar_encuesta(text, text, jsonb, boolean);
+drop function if exists public.publicar_encuesta(text, text, jsonb, boolean, int);
 drop function if exists public.listar_encuestas(text);
 drop function if exists public.votar_encuesta(text, uuid, uuid);
 drop function if exists public.retirar_encuesta(text, uuid);
