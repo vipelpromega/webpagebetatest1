@@ -93,6 +93,7 @@
     var tabs = [$("tab-mensajes"), $("tab-encuestas")], vistas = [$("vista-mensajes"), $("vista-encuestas")];
     function elegir(i, foco) {
       tabs.forEach(function (b, k) { b.setAttribute("aria-selected", k === i ? "true" : "false"); b.tabIndex = k === i ? 0 : -1; vistas[k].hidden = k !== i; });
+      vistaEncuestas = i === 1; if (typeof hayVivas === "function") hayVivas();
       if (foco) tabs[i].focus();
     }
     tabs.forEach(function (b, i) {
@@ -135,10 +136,9 @@
     }
     function reiniciarEncuesta() {
       ops.textContent = ""; nuevaOpcion(); nuevaOpcion();
-      $("encuesta-pregunta").value = ""; $("encuesta-anonima").checked = false; durUni.value = "0"; durCaja.hidden = true; durNum.value = "60";
+      $("encuesta-pregunta").value = ""; $("encuesta-anonima").checked = false; durNum.value = "60";
     }
-    var durCaja = $("encuesta-dur-caja"), durNum = $("encuesta-dur"), durUni = $("encuesta-dur-unidad");
-    durUni.addEventListener("change", function () { durCaja.hidden = durUni.value === "0"; if (!durCaja.hidden) durNum.focus(); });
+    var durNum = $("encuesta-dur");
     reiniciarEncuesta();
     agregar.addEventListener("click", function () { nuevaOpcion(true); });
     [$("encuesta-pregunta"), $("encuesta-anonima")].forEach(function (e) { e.addEventListener("input", function () { eok.textContent = ""; }); });
@@ -148,12 +148,8 @@
       var preg = $("encuesta-pregunta").value.trim();
       var valores = Array.prototype.map.call(ops.querySelectorAll("input"), function (i) { return i.value.trim(); });
       var anonima = $("encuesta-anonima").checked;
-      var segundos = null;
-      if (durUni.value !== "0") {
-        var n = Math.floor(Number(durNum.value));
-        segundos = n * Number(durUni.value);
-        if (!(n >= 1) || segundos > 604800) { eerr.textContent = A.textoError("duracion"); durNum.focus(); return; }
-      }
+      var segundos = Math.floor(Number(durNum.value));
+      if (!(segundos >= 1) || segundos > 604800) { eerr.textContent = A.textoError("duracion"); durNum.focus(); return; }
       if (!preg) { eerr.textContent = A.textoError("pregunta_vacia"); $("encuesta-pregunta").focus(); return; }
       var llenas = valores.filter(Boolean);
       if (llenas.length < MIN) { eerr.textContent = A.textoError("pocas_opciones"); return; }
@@ -168,7 +164,7 @@
       var cita = document.createElement("p"); cita.className = "msg-texto"; cita.textContent = preg;
       var ul = document.createElement("ul"); ul.className = "enc-resumen";
       llenas.forEach(function (o) { var li = document.createElement("li"); li.textContent = o; ul.appendChild(li); });
-      var tipo = document.createElement("p"); tipo.className = "nota"; tipo.textContent = (anonima ? t("Voto anónimo") : t("Voto público")) + (segundos ? " · " + t("Termina en") + " " + n + " " + t(durUni.options[durUni.selectedIndex].text).toLowerCase() : "");
+      var tipo = document.createElement("p"); tipo.className = "nota"; tipo.textContent = (anonima ? t("Voto anónimo") : t("Voto público")) + " · " + t("Termina en") + " " + segundos + " " + t("segundos");
       var no = document.createElement("button"); no.type = "button"; no.className = "btn secondary"; no.textContent = t("Cancelar");
       var si = document.createElement("button"); si.type = "button"; si.className = "btn"; si.textContent = t("Publicar encuesta");
       var fila = document.createElement("div"); fila.className = "clave-botones"; fila.append(no, si);
@@ -180,12 +176,49 @@
         A.publicarEncuesta(preg, llenas, anonima, segundos).then(function (r) {
           ebtn.disabled = false; tj.cerrar();
           if (!r.ok) { eerr.textContent = A.textoError(r.error); return; }
-          reiniciarEncuesta(); eok.textContent = t("Encuesta publicada."); refrescarEncuestas();
+          reiniciarEncuesta(); eok.textContent = t("Encuesta publicada."); refrescarEncuestas(); consultarVivas();
         });
       });
     }
     $("encuesta-form").addEventListener("submit", function (e) { e.preventDefault(); publicar(); });
     $("encuesta-pregunta").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); var i = ops.querySelector("input"); if (i) i.focus(); } });
+
+    // ---------- Encuestas en vivo (tarjeta al costado) ----------
+    var vivo = $("tarjeta-vivo"), vivoLista = $("vivo-lista"), vivas = {}, vistaEncuestas = false;
+    function quitarViva(id, ms) {
+      var v = vivas[id]; if (!v || v.saliendo) return; v.saliendo = true;
+      setTimeout(function () { v.li.classList.add("sale"); setTimeout(function () { v.li.remove(); delete vivas[id]; hayVivas(); }, 300); }, ms || 0);
+    }
+    function hayVivas() { vivo.hidden = !(vistaEncuestas && Object.keys(vivas).length); }
+    function consultarVivas() {
+      if (!A.tienePanel() || document.hidden || !window.Encuestas) return;
+      A.listarEncuestas().then(function (r) {
+        if (!r.ok) return;
+        var items = r.items || [], ids = {};
+        items.forEach(function (e) {
+          ids[e.id] = e;
+          var v = vivas[e.id];
+          if (v) { if (!v.saliendo) { v.tarjeta.actualizar(e); if (e.cerrada) { v.boton.disabled = true; quitarViva(e.id, 4000); } } return; }
+          if (e.cerrada) return;
+          var li = document.createElement("li"); li.className = "vivo-item";
+          var tj = window.Encuestas.tarjeta(e, { puedeVotar: false, soloVer: true });
+          var fin = document.createElement("button"); fin.type = "button"; fin.className = "btn danger vivo-fin"; fin.textContent = t("Finalizar encuesta");
+          fin.addEventListener("click", function () {
+            fin.disabled = true;
+            A.finalizarEncuesta(e.id).then(function (x) {
+              if (!x.ok && x.error !== "cerrada") { eerr.textContent = A.textoError(x.error); fin.disabled = false; return; }
+              tj.finalizar(true); quitarViva(e.id, 3500);
+            });
+          });
+          li.append(tj, fin); vivoLista.appendChild(li);
+          vivas[e.id] = { li: li, tarjeta: tj, boton: fin, saliendo: false };
+        });
+        Object.keys(vivas).forEach(function (id) { if (!ids[id]) quitarViva(id); }); // retirada
+        hayVivas();
+      });
+    }
+    var conEnc = function (fn) { if (window.Encuestas) return fn(); var s = document.createElement("script"); s.src = "js/encuestas.js"; s.onload = fn; document.head.appendChild(s); };
+    conEnc(function () { consultarVivas(); setInterval(consultarVivas, 3000); });
 
     // Historial de encuestas (tarjeta flotante)
     var encLista = null, encVacio = null;

@@ -67,49 +67,48 @@
         conocidos[m.id] = 1; cola.push(m);
       });
       siguiente();
-      consultarEncuesta();
     }, function () { cargando = false; });
   }
-  // Encuestas: a los usuarios con sesión se les ofrece votar en una ventana (una sola vez por encuesta)
-  var K_ENC = "encuestas-vistas", buscandoEnc = false;
-  function encVistas() { try { return JSON.parse(localStorage.getItem(K_ENC) || "[]"); } catch (e) { return []; } }
-  function marcarEnc(id) { try { var l = encVistas(); l.push(id); localStorage.setItem(K_ENC, JSON.stringify(l.slice(-30))); } catch (e) { /* nada */ } }
+  // Encuesta en vivo: mientras haya una abierta se ve en cualquier página (completa o minimizada, como la dejaste).
+  // No se puede cerrar: desaparece cuando termina el tiempo o un administrador la finaliza. Usuarios votan; invitados solo ven.
+  var K_MIN = "encuesta-min", enc = null, buscandoEnc = false;
+  var ICO_MIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l5-5"/><path d="M5 14v5h5"/><path d="M19 5l-5 5"/><path d="M19 10V5h-5"/></svg>';
+  var ICO_MAX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10l5-5"/><path d="M14 5h5v5"/><path d="M10 14l-5 5"/><path d="M10 19H5v-5"/></svg>';
+  function minGuardada(id) { try { var g = JSON.parse(localStorage.getItem(K_MIN) || "null"); return g && g.id === id ? !!g.min : null; } catch (e) { return null; } }
+  function guardarMin(id, m) { try { localStorage.setItem(K_MIN, JSON.stringify({ id: id, min: m })); } catch (e) { /* nada */ } }
   function conEncuestas(fn) {
     if (window.Encuestas) return fn();
     var s = document.createElement("script"); s.src = "js/encuestas.js"; s.onload = fn; document.head.appendChild(s);
   }
+  function quitarEncuesta(e, rapido) {
+    if (!e || e.fuera) return; e.fuera = true;
+    clearTimeout(e.temporizador);
+    e.nodo.classList.add("sale");
+    setTimeout(function () { e.nodo.remove(); if (enc === e) enc = null; }, rapido ? 10 : 340);
+  }
   function mostrarEncuesta(p, puedeVotar) {
     var raiz = el("div", "msg-global msg-encuesta");
-    raiz.setAttribute("role", "dialog"); raiz.setAttribute("aria-label", tr("Nueva encuesta"));
+    raiz.setAttribute("role", "region"); raiz.setAttribute("aria-label", tr("Encuesta"));
     var cab = el("div", "enc-popup-cab");
-    cab.appendChild(el("strong", "", tr("Nueva encuesta")));
-    var cerrarBtn = el("button", "btn secondary msg-cerrar", tr(puedeVotar ? "Más tarde" : "Cerrar")); cerrarBtn.type = "button";
-    cab.appendChild(cerrarBtn);
-    // Botón arriba a la derecha: minimiza la encuesta (pequeña, arriba a la izquierda) y la vuelve a abrir
     var minBtn = el("button", "msg-minimizar"); minBtn.type = "button";
-    var ICO_MIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l5-5"/><path d="M5 14v5h5"/><path d="M19 5l-5 5"/><path d="M19 10V5h-5"/></svg>';
-    var ICO_MAX = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10l5-5"/><path d="M14 5h5v5"/><path d="M10 14l-5 5"/><path d="M10 19H5v-5"/></svg>';
-    function rotuloMin(m) { minBtn.innerHTML = m ? ICO_MAX : ICO_MIN; var x = tr(m ? "Restaurar" : "Minimizar"); minBtn.setAttribute("aria-label", x); minBtn.setAttribute("data-tooltip", x); }
-    rotuloMin(false);
     cab.appendChild(minBtn);
     var cuerpo = el("div", "enc-popup-cuerpo");
     raiz.append(cab, cuerpo);
-    document.body.appendChild(raiz);
-    actual = { id: p.id, nodo: raiz };
-    marcarEnc(p.id);
-    var cerrado = false, temporizador = null;
-    function cerrar() {
-      if (cerrado) return; cerrado = true; clearTimeout(temporizador);
-      raiz.classList.add("sale");
-      setTimeout(function () { raiz.remove(); actual = null; siguiente(); }, 340);
-    }
-    cerrarBtn.addEventListener("click", cerrar);
+    var e = { id: p.id, nodo: raiz, tarjeta: null, fuera: false, temporizador: null, hash: "" };
+    var g = minGuardada(p.id);
+    var minimizada = !!g;
+    function rotulo() { minBtn.innerHTML = minimizada ? ICO_MAX : ICO_MIN; var x = tr(minimizada ? "Restaurar" : "Minimizar"); minBtn.setAttribute("aria-label", x); minBtn.setAttribute("data-tooltip", x); raiz.classList.toggle("min", minimizada); }
+    rotulo();
+    var t = window.Encuestas.tarjeta(p, { puedeVotar: puedeVotar, compacta: true, alTerminar: function () { programarCierre(); },
+      alVotar: function () { consultarEncuesta(true); } });
+    e.tarjeta = t; cuerpo.appendChild(t);
+    function programarCierre() { if (e.temporizador) return; e.temporizador = setTimeout(function () { quitarEncuesta(e); }, 4000); }
+    e.programarCierre = programarCierre;
     // Animación entre el centro y la esquina superior izquierda (se calcula de dónde a dónde va)
-    var minimizada = false;
-    function alternar() {
-      if (cerrado) return;
+    minBtn.addEventListener("click", function () {
+      if (e.fuera) return;
       var a = raiz.getBoundingClientRect();
-      minimizada = !minimizada; raiz.classList.toggle("min", minimizada); rotuloMin(minimizada);
+      minimizada = !minimizada; rotulo(); guardarMin(p.id, minimizada);
       var b = raiz.getBoundingClientRect();
       if (raiz.animate && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         raiz.getAnimations().forEach(function (an) { if (an.animationName === "msg-entra") an.finish(); });
@@ -119,45 +118,32 @@
           { transform: "none" }
         ], { duration: 380, easing: "cubic-bezier(.16, 1, .3, 1)" });
       }
-    }
-    minBtn.addEventListener("click", alternar);
-    // Al acabar el tiempo se ven un momento los resultados y se cierra sola
-    function terminar() { clearTimeout(temporizador); temporizador = setTimeout(cerrar, 4000); }
-    function pintar(q) {
-      cuerpo.textContent = "";
-      cuerpo.appendChild(window.Encuestas.tarjeta(q, { puedeVotar: puedeVotar, compacta: true, alTerminar: terminar, alVotar: function (r) {
-        if (!r || !r.ok) return;
-        // Tras votar se ven los resultados un momento y se cierra sola
-        A.listarEncuestas().then(function (l) {
-          var q2 = l.ok && (l.items || []).filter(function (x) { return x.id === p.id; })[0];
-          if (q2) pintar(q2);
-          cerrarBtn.textContent = tr("Cerrar");
-          // Tras votar se queda a la vista hasta que acabe el tiempo (sin límite: hasta que la cierres)
-          if (q2 && q2.cerrada) terminar();
-        });
-      } }));
-    }
-    pintar(p);
-    // Los invitados solo la ven: se cierra sola
-    if (!puedeVotar) temporizador = setTimeout(cerrar, 8000);
+    });
+    document.body.appendChild(raiz);
+    enc = e;
   }
-  function consultarEncuesta() {
+  // Consulta la encuesta abierta más reciente y mantiene la ventana al día (votos en vivo, cierre del administrador)
+  function consultarEncuesta(forzar) {
     var st = A.estado();
-    if ((st !== "usuario" && st !== "invitado") || document.hidden || buscandoEnc || actual || cola.length || /anuncios\.html$/.test(location.pathname)) return; // en Anuncios ya se ve la encuesta
+    // En el panel no se muestra: ahí ya está la tarjeta «Encuestas en vivo» con los resultados
+    if ((st !== "usuario" && st !== "invitado") || (document.hidden && !forzar) || buscandoEnc || /panel\.html$/.test(location.pathname)) return;
     buscandoEnc = true;
-    var fin = function () { buscandoEnc = false; };
-    // Usuarios: la última sin votar (3 días). Invitados: las publicadas en los últimos 10 minutos, una vez por navegador
-    var busca = st === "usuario" ? A.encuestaSinVotar() : Promise.resolve({ ok: true, id: null });
-    busca.then(function (r) {
-      if (!r || !r.ok || (st === "usuario" && (!r.id || encVistas().indexOf(r.id) >= 0))) { fin(); return; }
-      return A.listarEncuestas().then(function (l) {
-        var items = (l.ok && l.items) || [], p;
-        if (st === "usuario") p = items.filter(function (x) { return x.id === r.id; })[0];
-        else p = items.filter(function (x) { return Date.now() - new Date(x.creado).getTime() < 600000 && encVistas().indexOf(x.id) < 0; })[0];
-        if (!p || (st === "usuario" && (p.mi_voto || !l.puede_votar)) || actual) { fin(); return; }
-        conEncuestas(function () { fin(); if (!actual) mostrarEncuesta(p, st === "usuario"); });
-      });
-    }).then(null, fin);
+    A.listarEncuestas().then(function (l) {
+      buscandoEnc = false;
+      if (!l || !l.ok) return;
+      var items = l.items || [];
+      var abierta = items.filter(function (x) { return !x.cerrada; })[0];
+      if (enc && !enc.fuera) {
+        var mia = items.filter(function (x) { return x.id === enc.id; })[0];
+        if (!mia) { quitarEncuesta(enc); } // la retiraron
+        else if (mia.cerrada) { enc.tarjeta.actualizar(mia); enc.programarCierre(); }
+        else if (abierta && abierta.id !== enc.id) { quitarEncuesta(enc, true); }
+        else { enc.tarjeta.actualizar(mia); return; }
+        if (enc && !enc.fuera) return;
+      }
+      if (enc || !abierta) return;
+      conEncuestas(function () { if (!enc) mostrarEncuesta(abierta, st === "usuario" && !!l.puede_votar); });
+    }, function () { buscandoEnc = false; });
   }
   // Punto en «Anuncios» de la barra cuando hay uno que aún no has visto
   var K_ANUNCIOS = "anuncios-visto";
@@ -180,6 +166,7 @@
     revisarAnuncios(); setInterval(revisarAnuncios, 20000);
     consultar();
     setInterval(consultar, 3000);
+    consultarEncuesta(); setInterval(consultarEncuesta, 3000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) consultar(); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();

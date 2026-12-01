@@ -577,6 +577,7 @@
   function publicarAnuncio(titulo, texto) { return conSesion("publicar_anuncio", { p_titulo: titulo, p_texto: texto }); }
   function borrarAnuncio(id) { return conSesion("borrar_anuncio", { p_id: id }); }
   // Encuestas
+  function finalizarEncuesta(id) { return conSesion("finalizar_encuesta", { p_id: id }); }
   function publicarEncuesta(pregunta, opciones, anonima, segundos) { return conSesion("publicar_encuesta", { p_pregunta: pregunta, p_opciones: opciones, p_anonima: !!anonima, p_segundos: segundos || null }); }
   function listarEncuestas() {
     var s = leerSesion();
@@ -806,7 +807,7 @@
     publicarAnuncio: publicarAnuncio,
     borrarAnuncio: borrarAnuncio,
     ultimoAnuncio: ultimoAnuncio,
-    publicarEncuesta: publicarEncuesta,
+    publicarEncuesta: publicarEncuesta, finalizarEncuesta: finalizarEncuesta,
     listarEncuestas: listarEncuestas,
     votarEncuesta: votarEncuesta,
     retirarEncuesta: retirarEncuesta,

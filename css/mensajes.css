@@ -99,11 +99,9 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .enc-votantes { margin-left: auto; padding-left: 8px; flex: none; display: flex; align-items: center; }
 .enc-vot { width: 24px; height: 24px; font-size: 11px; margin-left: -7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--flyout, var(--card, #fff)); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .enc-vot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.enc-mas { margin-left: 4px; font-size: 12px; color: var(--muted); }
 .enc-pie { margin: 0; font-size: 12px; color: var(--muted); }
 .encuesta.compacta { gap: 10px; min-width: min(380px, calc(100vw - 64px)); }
 .encuesta.compacta .enc-pregunta { font-size: 16px; }
-.msg-encuesta .msg-cerrar { align-self: flex-end; }
 .msg-encuesta { width: min(460px, calc(100vw - 32px)); }
 
 /* ---------- Panel: pestañas Mensajes / Encuestas y formulario de encuesta ---------- */
@@ -128,8 +126,6 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .panel-envio-fin .panel-campo-pie { flex: 1; min-width: 0; margin: 0; }
 .enc-resumen { margin: 0 0 8px; padding-left: 20px; font-size: 14px; }
 .panel-cab h2 { margin: 0; }
-.enc-popup-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.enc-popup-cab .msg-cerrar { padding: 4px 12px; min-height: 0; font-size: 13px; }
 .msg-encuesta { padding-bottom: 16px; }
 .encuesta .enc-av { width: 40px; height: 40px; font-size: 17px; }
 .encuesta .enc-op .enc-vot { width: 24px; height: 24px; font-size: 11px; }
@@ -142,18 +138,45 @@ a.msg-nombre:hover .msg-n { text-decoration: underline; }
 .encuesta.terminada .enc-restante { color: var(--accent); }
 .panel-duracion { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .panel-duracion .f-box { width: 90px; }
-.panel-duracion select.f-input { width: auto; min-width: 130px; }
 /* Minimizar la encuesta global */
-.enc-popup-cab { gap: 8px; }
-.enc-popup-cab strong { margin-right: auto; }
 .msg-minimizar { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm, 6px); cursor: pointer; transition: background-color .2s, border-color .2s, transform .12s; flex: none; }
 .msg-minimizar:hover { background: var(--subtle); border-color: var(--border); }
 .msg-minimizar:active { transform: scale(.92); }
 .msg-minimizar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.msg-encuesta.min { top: 16px; left: 88px; right: auto; margin: 0; width: 270px; min-width: 0; padding: 10px 12px 12px; gap: 6px; }
-.msg-encuesta.min .enc-popup-cab { margin-bottom: 0; }
-.msg-encuesta.min .enc-popup-cab .msg-cerrar { display: none; }
-.msg-encuesta.min .enc-cab, .msg-encuesta.min .enc-opciones, .msg-encuesta.min .enc-pie { display: none; }
-.msg-encuesta.min .encuesta { gap: 6px; min-width: 0; }
-.msg-encuesta.min .enc-pregunta { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- Ventana global de la encuesta (sin botón cerrar; solo minimizar) ---------- */
+.msg-global:not(.msg-encuesta) { z-index: 1600; }
+.enc-popup-cab { display: flex; justify-content: flex-end; margin: -4px -6px 0 0; }
+.msg-encuesta { gap: 6px; }
+.msg-encuesta .encuesta { gap: 10px; }
+.msg-encuesta.min { top: 16px; left: 88px; right: auto; margin: 0; width: min(300px, calc(100vw - 100px)); min-width: 0; padding: 8px 12px 12px; gap: 4px; }
+.msg-encuesta.min .enc-cab, .msg-encuesta.min .enc-pie, .msg-encuesta.min .enc-admin { display: none; }
+.msg-encuesta.min .encuesta { gap: 8px; min-width: 0; }
+.msg-encuesta.min .enc-pregunta { font-size: 14px; padding-right: 26px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.msg-encuesta.min .enc-opciones { gap: 5px; }
+.msg-encuesta.min .enc-op { min-height: 32px; padding: 4px 8px; gap: 6px; }
+.msg-encuesta.min .enc-texto { font-size: 13px; }
+.msg-encuesta.min .enc-pct { font-size: 12px; }
+.msg-encuesta.min .enc-vot, .msg-encuesta.min .enc-mas { width: 18px; height: 18px; font-size: 9px; margin-left: -5px; }
+.msg-encuesta.min .enc-restante { font-size: 11px; }
+.enc-admin { margin: 0; font-size: 11px; color: var(--muted); animation: m-fundido .4s ease both; }
+/* «+N»: círculo como una foto más */
+.enc-mas { width: 24px; height: 24px; margin-left: -7px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 10px; font-weight: 600; color: var(--text); background: var(--subtle-hover, var(--subtle)); box-shadow: 0 0 0 2px var(--flyout, var(--card, #fff)); border: 1px solid var(--border); box-sizing: border-box; }
 @media (max-width: 600px) { .msg-encuesta.min { left: 12px; top: 12px; } }
+/* Pestañas con iconos, botón de agregar opción y tarjeta en vivo */
+.panel-tab { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 34px; padding: 0; }
+.panel-tab svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.enc-add { align-self: flex-start; }
+.panel-duracion { width: 160px; }
+.vivo-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.vivo-item { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); animation: m-arriba .35s var(--ease-out, ease) both; transition: opacity .3s, transform .3s; }
+.vivo-item.sale { opacity: 0; transform: translateY(-8px); }
+.vivo-fin { align-self: flex-end; }
+body.panel-ancho { --content-w: 1120px; }
+.msg-encuesta.min { width: min(236px, calc(100vw - 100px)); }
+.msg-encuesta.min .enc-pregunta { font-size: 13px; }
+.msg-encuesta.min .enc-popup-cab { position: absolute; top: 6px; right: 6px; margin: 0; z-index: 2; }
+.msg-encuesta.min { padding-top: 12px; }
+.enc-vot { margin-left: -5px; }
+.enc-mas { margin-left: -5px; }
+.msg-encuesta.min .enc-vot, .msg-encuesta.min .enc-mas { margin-left: -4px; }

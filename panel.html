@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="css/tarjeta.css">
   <link rel="stylesheet" href="css/mensajes.css">
 </head>
-<body data-acceso="miembro">
+<body class="panel-ancho" data-acceso="miembro">
   <nav class="sidebar" aria-label="Navegación principal">
     <button type="button" class="side-btn" id="sidebar-toggle" aria-label="Expandir barra" data-tooltip="Expandir barra" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -61,8 +61,8 @@
       <div class="panel-rejilla" id="panel-contenido" hidden>
         <section class="card" id="tarjeta-mensajes">
           <div class="panel-tabs" role="tablist" aria-label="Tipo de envío">
-            <button class="panel-tab" id="tab-mensajes" type="button" role="tab" aria-selected="true" aria-controls="vista-mensajes">Mensajes</button>
-            <button class="panel-tab" id="tab-encuestas" type="button" role="tab" aria-selected="false" aria-controls="vista-encuestas" tabindex="-1">Encuestas</button>
+            <button class="panel-tab" id="tab-mensajes" type="button" role="tab" aria-selected="true" aria-controls="vista-mensajes" aria-label="Mensajes" data-tooltip="Mensajes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+            <button class="panel-tab" id="tab-encuestas" type="button" role="tab" aria-selected="false" aria-controls="vista-encuestas" aria-label="Encuestas" data-tooltip="Encuestas" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10"/><path d="M12 20V4"/><path d="M19 20v-7"/></svg></button>
           </div>
           <div class="panel-vista" id="vista-mensajes" role="tabpanel" aria-labelledby="tab-mensajes">
           <div class="panel-cab">
@@ -100,16 +100,11 @@
               <div class="f-box"><input class="f-input" id="encuesta-pregunta" type="text" maxlength="200" placeholder="Escribe la pregunta"></div>
               <span class="f-label" id="encuesta-ops-etiqueta">Opciones:</span>
               <ul class="enc-ops" id="encuesta-ops" aria-labelledby="encuesta-ops-etiqueta"></ul>
-              <button class="btn secondary enc-add" id="encuesta-agregar" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Agregar opción</span>
+              <button class="panel-icono enc-add" id="encuesta-agregar" type="button" aria-label="Agregar opción" data-tooltip="Agregar opción">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               </button>
-              <span class="f-label" id="encuesta-dur-etiqueta">Termina en:</span>
-              <div class="panel-duracion" role="group" aria-labelledby="encuesta-dur-etiqueta">
-                <div class="f-box" id="encuesta-dur-caja" hidden><input class="f-input" id="encuesta-dur" type="number" min="1" max="604800" value="60" inputmode="numeric" aria-label="Cantidad"></div>
-                <div class="f-box"><select class="f-input" id="encuesta-dur-unidad" aria-label="Unidad de tiempo">
-                  <option value="0" selected>Sin límite</option><option value="1">Segundos</option><option value="60">Minutos</option><option value="3600">Horas</option><option value="86400">Días</option>
-                </select></div>
-              </div>
+              <label class="f-label" for="encuesta-dur">Tiempo de la encuesta (segundos):</label>
+              <div class="f-box panel-duracion"><input class="f-input" id="encuesta-dur" type="number" min="1" max="604800" step="1" value="60" inputmode="numeric"></div>
               <label class="panel-check"><input type="checkbox" id="encuesta-anonima"><span>Voto anónimo</span></label>
               <p class="panel-check-desc">Si está activado, no se mostrarán las fotos de perfil de quienes votan.</p>
               <div class="panel-envio panel-envio-fin">
@@ -123,6 +118,12 @@
               </div>
             </form>
           </div>
+        </section>
+
+        <section class="card panel-vivo" id="tarjeta-vivo" aria-labelledby="vivo-titulo" hidden>
+          <div class="panel-cab"><h2 id="vivo-titulo">Encuestas en vivo</h2></div>
+          <p class="nota">Aquí ves los resultados al instante. Puedes finalizar una encuesta antes de que acabe el tiempo.</p>
+          <ul class="vivo-lista" id="vivo-lista"></ul>
         </section>
       </div>
     </main>

@@ -2921,11 +2921,11 @@ begin
 end $$;
 
 
--- Fecha de lo más reciente entre anuncios y encuestas (para el punto «hay novedades» de la barra)
+-- Fecha del anuncio más reciente (para el punto «hay novedades» de la barra)
 create or replace function public.ultimo_anuncio()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
-  return jsonb_build_object('ok', true, 'ultimo', greatest((select max(creado) from public.anuncios), (select max(creado) from public.encuestas)));
+  return jsonb_build_object('ok', true, 'ultimo', (select max(creado) from public.anuncios));
 end $$;
 
 revoke all on function privado.puede_anunciar(uuid) from public, anon, authenticated;
@@ -2949,6 +2949,7 @@ create table if not exists public.encuestas (
   creado   timestamptz not null default now()
 );
 alter table public.encuestas add column if not exists cierra timestamptz;
+alter table public.encuestas add column if not exists finalizada_admin boolean not null default false;
 create index if not exists encuestas_creado_idx on public.encuestas (creado desc);
 alter table public.encuestas enable row level security;
 create table if not exists public.encuesta_opciones (
@@ -3018,7 +3019,7 @@ begin
       select jsonb_agg(x order by x_creado desc) from (
         select jsonb_build_object(
                  'id', e.id, 'pregunta', e.pregunta, 'anonima', e.anonima, 'creado', e.creado,
-                 'cierra', e.cierra, 'cerrada', e.cierra is not null and e.cierra <= now(), 'ahora', now(),
+                 'cierra', e.cierra, 'finalizada_admin', e.finalizada_admin, 'cerrada', e.cierra is not null and e.cierra <= now(), 'ahora', now(),
                  'mi_voto', (select ev.opcion from public.encuesta_votos ev where ev.encuesta = e.id and ev.usuario = v.id),
                  'total', (select count(*) from public.encuesta_votos ev where ev.encuesta = e.id),
                  'de', jsonb_build_object('id', u.id, 'nombre', u.nombre, 'avatar', u.avatar, 'usuario', u.usuario,
@@ -3058,6 +3059,21 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Un administrador da por terminada una encuesta en vivo (queda con sus resultados)
+create or replace function public.finalizar_encuesta(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_panel(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if not exists (select 1 from public.encuestas where id = p_id) then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  update public.encuestas set cierra = now(), finalizada_admin = true where id = p_id and (cierra is null or cierra > now());
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'cerrada'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.retirar_encuesta(p_token text, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; n int;
@@ -3079,7 +3095,7 @@ begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   select * into e from public.encuestas x
-   where x.de <> v.id and (x.cierra is null or x.cierra > now()) and x.creado > now() - interval '3 days' and x.creado >= v.creado
+   where (x.cierra is null or x.cierra > now()) and x.creado > now() - interval '3 days' and x.creado >= v.creado
      and not exists (select 1 from public.encuesta_votos ev where ev.encuesta = x.id and ev.usuario = v.id)
    order by x.creado desc limit 1;
   return jsonb_build_object('ok', true, 'id', e.id);
@@ -3090,11 +3106,13 @@ revoke all on function public.publicar_encuesta(text, text, jsonb, boolean, int)
 revoke all on function public.listar_encuestas(text) from public, anon, authenticated;
 revoke all on function public.votar_encuesta(text, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.retirar_encuesta(text, uuid) from public, anon, authenticated;
+revoke all on function public.finalizar_encuesta(text, uuid) from public, anon, authenticated;
 revoke all on function public.encuesta_sin_votar(text) from public, anon, authenticated;
 grant execute on function public.publicar_encuesta(text, text, jsonb, boolean, int) to anon, authenticated;
 grant execute on function public.listar_encuestas(text) to anon, authenticated;
 grant execute on function public.votar_encuesta(text, uuid, uuid) to anon, authenticated;
 grant execute on function public.retirar_encuesta(text, uuid) to anon, authenticated;
+grant execute on function public.finalizar_encuesta(text, uuid) to anon, authenticated;
 grant execute on function public.encuesta_sin_votar(text) to anon, authenticated;
 
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
