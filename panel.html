@@ -105,9 +105,9 @@
               </button>
               <span class="f-label" id="encuesta-dur-etiqueta">Termina en:</span>
               <div class="panel-duracion" role="group" aria-labelledby="encuesta-dur-etiqueta">
-                <div class="f-box" id="encuesta-dur-caja" hidden><input class="f-input" id="encuesta-dur" type="number" min="1" max="10080" value="1" inputmode="numeric" aria-label="Cantidad"></div>
+                <div class="f-box" id="encuesta-dur-caja" hidden><input class="f-input" id="encuesta-dur" type="number" min="1" max="604800" value="60" inputmode="numeric" aria-label="Cantidad"></div>
                 <div class="f-box"><select class="f-input" id="encuesta-dur-unidad" aria-label="Unidad de tiempo">
-                  <option value="0">Sin límite</option><option value="1">Minutos</option><option value="60">Horas</option><option value="1440">Días</option>
+                  <option value="0" selected>Sin límite</option><option value="1">Segundos</option><option value="60">Minutos</option><option value="3600">Horas</option><option value="86400">Días</option>
                 </select></div>
               </div>
               <label class="panel-check"><input type="checkbox" id="encuesta-anonima"><span>Voto anónimo</span></label>

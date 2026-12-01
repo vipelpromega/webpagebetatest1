@@ -2971,7 +2971,8 @@ alter table public.encuesta_votos enable row level security;
 
 -- p_opciones: lista JSON de textos (2 a 10, sin repetir)
 drop function if exists public.publicar_encuesta(text, text, jsonb, boolean);
-create or replace function public.publicar_encuesta(p_token text, p_pregunta text, p_opciones jsonb, p_anonima boolean default false, p_minutos int default null)
+drop function if exists public.publicar_encuesta(text, text, jsonb, boolean, int);
+create or replace function public.publicar_encuesta(p_token text, p_pregunta text, p_opciones jsonb, p_anonima boolean default false, p_segundos int default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; q text; ops text[] := '{}'; o text; n uuid; i int := 0;
 begin
@@ -2991,11 +2992,11 @@ begin
   end loop;
   if coalesce(array_length(ops, 1), 0) < 2 then return jsonb_build_object('ok', false, 'error', 'pocas_opciones'); end if;
   if array_length(ops, 1) > 10 then return jsonb_build_object('ok', false, 'error', 'muchas_opciones'); end if;
-  if p_minutos is not null and (p_minutos < 1 or p_minutos > 10080) then return jsonb_build_object('ok', false, 'error', 'duracion'); end if;
+  if p_segundos is not null and (p_segundos < 1 or p_segundos > 604800) then return jsonb_build_object('ok', false, 'error', 'duracion'); end if;
   if (select count(*) from public.encuestas e where e.de = v.id and e.creado > now() - interval '10 minutes') >= 5 then
     return jsonb_build_object('ok', false, 'error', 'demasiados');
   end if;
-  insert into public.encuestas (de, pregunta, anonima, cierra) values (v.id, q, coalesce(p_anonima, false), case when p_minutos is null then null else now() + make_interval(mins => p_minutos) end) returning id into n;
+  insert into public.encuestas (de, pregunta, anonima, cierra) values (v.id, q, coalesce(p_anonima, false), case when p_segundos is null then null else now() + make_interval(secs => p_segundos) end) returning id into n;
   foreach o in array ops loop
     i := i + 1;
     insert into public.encuesta_opciones (encuesta, texto, orden) values (n, o, i);
