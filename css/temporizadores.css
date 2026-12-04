@@ -1,3 +1,7 @@
+/* Inter (alojada en este sitio: la página no carga fuentes externas) */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+
 /* ---------- Eventos: pestañas de subcategorías (en la página) ---------- */
 .ev-tabs { display: flex; gap: 6px; margin: 16px 0 0; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius); }
 .ev-tabs a { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; color: var(--muted); text-decoration: none; border-radius: var(--radius-sm); white-space: nowrap; transition: background .12s linear, color .15s; }
@@ -47,13 +51,15 @@
 .tz-reloj { display: flex; align-items: baseline; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums; font-weight: 300; line-height: 1; letter-spacing: .01em; }
 .tz-sep { opacity: .55; padding: 0 1px; }
 .tz-resta { font-size: 12px; font-style: italic; opacity: .6; }
+.tz-fecha { display: none; font-size: 10px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tz-rejilla .tz-fecha { display: block; order: 2; }
 .tz-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255, 255, 255, .08); }
 .tz-prog > span { display: block; height: 100%; width: 100%; background: var(--accent-bg, var(--accent)); border-radius: 0 3px 3px 0; transition: width 1s linear; }
 .tz-fin .tz-reloj { opacity: .5; }
 
 /* Cuadrícula: cuadro compacto con el reloj al centro y el nombre abajo */
-.tz-rejilla .tz-card { aspect-ratio: 16 / 9; border-radius: 10px; }
-.tz-rejilla .tz-cont { height: 100%; box-sizing: border-box; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px 14px; }
+.tz-rejilla .tz-card { aspect-ratio: 16 / 9.6; border-radius: 10px; }
+.tz-rejilla .tz-cont { height: 100%; box-sizing: border-box; align-items: center; justify-content: center; gap: 5px; padding: 10px 8px 14px; }
 .tz-rejilla .tz-reloj { font-size: 16px; }
 .tz-rejilla .tz-nombre { order: 3; font-size: 12px; opacity: .8; font-weight: 500; text-align: center; }
 .tz-rejilla .tz-resta { display: none; }
@@ -73,7 +79,7 @@
 body.tz-abierto { overflow: hidden; }
 .tz-detalle {
   position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: center; overflow: hidden; color: #fff;
-  background-color: #07070D; font-family: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  background-color: #07070D; font-family: 'Inter', sans-serif;
   opacity: 0; transform: scale(1.02); transition: opacity .25s ease, transform .3s var(--ease-out, ease);
 }
 .tz-detalle[hidden] { display: none; }
@@ -92,9 +98,11 @@ body.tz-abierto { overflow: hidden; }
 .tzd-borrar[hidden] { display: none; }
 .tzd-volver:hover, .tzd-borrar:hover { background-color: #101025; color: #fff; border-color: rgba(59, 56, 68, .2); }
 .tzd-borrar:hover { color: #ff7b7b; }
-.tz-detalle .info-btn { position: absolute; top: 15px; right: 15px; background-color: #010112; color: #A0A0A0; border: 1px solid rgba(255, 255, 255, .07); border-radius: 3px; padding: 4px 10px; font: inherit; font-size: .65rem; cursor: pointer; transition: all .3s ease; text-transform: uppercase; letter-spacing: .5px; z-index: 100; }
-.tz-detalle .info-btn:hover { background-color: #101025; color: #fff; border-color: rgba(59, 56, 68, .2); }
-.tz-detalle .info-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tzd-info { position: fixed; top: 12px; right: 15px; z-index: 100; width: 30px; height: 30px; color: #A0A0A0; background-color: #010112; border-color: rgba(255, 255, 255, .07); border-radius: 3px; }
+.tzd-info svg { width: 17px; height: 17px; }
+.tzd-info:hover, .tzd-info[aria-expanded="true"] { background-color: #101025; color: #fff; border-color: rgba(59, 56, 68, .2); }
+.tz-detalle .tzd-info[data-tooltip]::after { left: auto; right: 0; transform: translate(0, -4px); }
+.tz-detalle .tzd-info[data-tooltip]:hover::after, .tz-detalle .tzd-info[data-tooltip]:focus-visible::after { transform: none; }
 .tz-detalle .info-panel { position: fixed; top: 15px; right: -320px; box-sizing: border-box; width: 280px; height: calc(80vh - 30px); overflow-y: auto; background-color: rgba(1, 1, 18, .23); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .07); border-radius: 5px; padding: 40px 20px; color: #fff; transition: right 1.2s cubic-bezier(.22, 1, .36, 1); z-index: 99; }
 .tz-detalle .info-panel.activo { right: 15px; }
 .tz-detalle .info-panel h2 { margin: 0 0 10px; font-size: 1rem; font-weight: 600; color: #fff; display: block; height: 1.2rem; }
@@ -111,9 +119,9 @@ body.tz-abierto { overflow: hidden; }
 .tz-detalle .timer-row { display: flex; justify-content: center; align-items: center; gap: 10px; }
 .tz-detalle .time-block { display: flex; flex-direction: column; align-items: center; }
 .tz-detalle .number-wrapper { display: flex; height: 2.6rem; overflow: hidden; }
-.tz-detalle .digit-slot { height: 2.6rem; width: 1.7rem; position: relative; overflow: hidden; }
+.tz-detalle .digit-slot { height: 2.6rem; width: 1.7rem; position: relative; overflow: hidden; flex: none; }
 .tz-detalle .digit-track { display: flex; flex-direction: column; transition: transform .6s cubic-bezier(.76, 0, .24, 1); }
-.tz-detalle .digit-track span { height: 2.6rem; font-size: 2.4rem; color: #fff; }
+.tz-detalle .digit-track span { display: block; height: 2.6rem; line-height: 2.6rem; overflow: hidden; font-size: 2.4rem; font-weight: 400; color: #fff; }
 .tz-detalle .separator { font-size: 2.2rem; font-weight: 400; color: rgba(255, 255, 255, .2); height: 2.6rem; display: flex; align-items: center; justify-content: center; margin-top: -15px; line-height: 1; }
 .tz-detalle .label { font-size: .41rem; text-transform: uppercase; color: rgba(255, 255, 255, .4); margin-top: 10px; }
 .tz-detalle .main-footer { margin: 25px 0 0; color: #9C2828; font-size: .7rem; text-transform: uppercase; font-weight: 600; overflow-wrap: anywhere; }

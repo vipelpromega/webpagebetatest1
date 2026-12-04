@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://avdssotwcftjuggsvubd.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://avdssotwcftjuggsvubd.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>Eventos</title>
   <script src="js/theme.js"></script>
   <script src="js/i18n.js"></script>
@@ -107,7 +107,9 @@
     <button type="button" class="panel-icono tzd-borrar" id="tzd-borrar" hidden aria-label="Borrar temporizador" data-tooltip="Borrar temporizador">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>
     </button>
-    <button type="button" class="info-btn" id="tzd-info">Info</button>
+    <button type="button" class="panel-icono tzd-info" id="tzd-info" aria-label="Información" aria-expanded="false" aria-controls="tzd-panel" data-tooltip="Información">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg>
+    </button>
     <aside class="info-panel" id="tzd-panel" aria-label="Información">
       <h2 id="tzd-ptitulo"></h2>
       <div class="meta-info"><div id="tzd-pfecha"></div><div id="tzd-pestado"></div></div>

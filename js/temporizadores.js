@@ -49,9 +49,13 @@
     if (!(fin > ini)) return 0;
     return limitar((fin - ya) / (fin - ini), 0, 1);
   }
+  // «24 de diciembre del 2026 a las 12:00 am» (en español); en otros idiomas, el formato largo local
   function fechaLarga(iso) {
-    var d = new Date(iso);
-    return isNaN(d) ? "" : d.toLocaleString(window.I18n && window.I18n.locale ? window.I18n.locale() : "es-ES", { dateStyle: "long", timeStyle: "short" });
+    var d = new Date(iso); if (isNaN(d)) return "";
+    var loc = window.I18n && window.I18n.locale ? window.I18n.locale() : "es-ES";
+    if (!/^es/i.test(loc)) return d.toLocaleString(loc, { dateStyle: "long", timeStyle: "short" });
+    var h = d.getHours(), h12 = h % 12 || 12;
+    return d.getDate() + " de " + d.toLocaleDateString("es-ES", { month: "long" }) + " del " + d.getFullYear() + " a las " + h12 + ":" + pad(d.getMinutes()) + " " + (h < 12 ? "am" : "pm");
   }
 
   // ---------- Estado ----------
@@ -80,7 +84,8 @@
     var reloj = el("div", "tz-reloj"); reloj.setAttribute("role", "timer");
     var refs = {}; relojHtml(reloj, refs);
     var resta = el("span", "tz-resta");
-    cont.append(nombre, reloj, resta);
+    var fch = el("span", "tz-fecha", fechaLarga(it.fin));
+    cont.append(nombre, reloj, fch, resta);
     var prog = el("div", "tz-prog"); prog.setAttribute("aria-hidden", "true");
     var barra = el("span"); prog.appendChild(barra);
     a.setAttribute("aria-label", it.nombre);
@@ -198,10 +203,10 @@
   }
   function alternarPanel() {
     var panel = $("tzd-panel");
-    if (panel.classList.contains("activo")) { limpiarPanel(); panel.classList.remove("activo"); return; }
+    if (panel.classList.contains("activo")) { limpiarPanel(); panel.classList.remove("activo"); $("tzd-info").setAttribute("aria-expanded", "false"); return; }
     if (!detalleActual) return;
     var it = detalleActual.it, tit = $("tzd-ptitulo"), fe = $("tzd-pfecha"), es = $("tzd-pestado"), de = $("tzd-pdesc"), ft = $("tzd-pfoto");
-    panel.classList.add("activo");
+    panel.classList.add("activo"); $("tzd-info").setAttribute("aria-expanded", "true");
     tit.textContent = fe.textContent = es.textContent = de.textContent = ""; ft.hidden = true; estadoPrevio = null; escribiendo = true;
     var b = desglose(detalleActual.fin, ahora());
     temposPanel.push(setTimeout(function () {
@@ -231,7 +236,7 @@
       }
       if (r.ahora) { var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now(); }
       var it = r.item;
-      limpiarPanel(); $("tzd-panel").classList.remove("activo");
+      limpiarPanel(); $("tzd-panel").classList.remove("activo"); $("tzd-info").setAttribute("aria-expanded", "false");
       detalleActual = { it: it, fin: new Date(it.fin).getTime() };
       construirDigitos(); ultimosDig = {};
       $("tzd-nombre").textContent = it.nombre;
@@ -320,10 +325,11 @@
       var card = el("div", "tz-card tz-previa"); card.tabIndex = 0; card.setAttribute("aria-label", t(etiqueta) + ": " + t("arrastra para encuadrar la imagen"));
       var fondo = el("div", "tz-fondo"), im = el("img"); fondo.appendChild(im); fondo.hidden = true;
       var cont = el("div", "tz-cont"), nom = el("span", "tz-nombre"), reloj = el("div", "tz-reloj"), refs = {}, resta = el("span", "tz-resta");
-      relojHtml(reloj, refs); cont.append(nom, reloj, resta);
+      var fch = el("span", "tz-fecha");
+      relojHtml(reloj, refs); cont.append(nom, reloj, fch, resta);
       var pr = el("div", "tz-prog"), pb = el("span"); pr.appendChild(pb);
       card.append(fondo, cont, pr); cuadro.appendChild(card); caja.appendChild(cuadro);
-      var o = { caja: caja, card: card, fondo: fondo, img: im, nom: nom, refs: refs, resta: resta };
+      var o = { fch: fch, caja: caja, card: card, fondo: fondo, img: im, nom: nom, refs: refs, resta: resta };
       previas.push(o); return o;
     }
     function fechaForm() {
@@ -336,6 +342,7 @@
       previas.forEach(function (o) {
         o.nom.textContent = nombre.value.trim() || t("Nombre del evento");
         UNID.forEach(function (u) { o.refs[u].textContent = pad(b[u]); });
+        o.fch.textContent = d ? fechaLarga(d.toISOString()) : "";
         o.resta.textContent = d && !b.listo ? resumen(b) : t("Finaliza en:") + " 0m 0d";
         o.fondo.hidden = !img; if (img) ponerImagen(o.img, img);
       });
