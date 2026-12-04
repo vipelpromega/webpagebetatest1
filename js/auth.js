@@ -599,6 +599,7 @@
   function listarTemporizadores() { return conSesion("listar_temporizadores", {}); }
   function obtenerTemporizador(id) { return conSesion("obtener_temporizador", { p_id: id }); }
   function crearTemporizador(nombre, fin, descripcion, imagenes) { return conSesion("crear_temporizador", { p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
+  function editarTemporizador(id, nombre, fin, descripcion, imagenes) { return conSesion("editar_temporizador", { p_id: id, p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
   function borrarTemporizador(id) { return conSesion("borrar_temporizador", { p_id: id }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
@@ -826,7 +827,7 @@
     retirarEncuesta: retirarEncuesta,
     encuestaSinVotar: encuestaSinVotar,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
-    crearTemporizador: crearTemporizador, borrarTemporizador: borrarTemporizador,
+    crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, borrarTemporizador: borrarTemporizador,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

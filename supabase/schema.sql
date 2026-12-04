@@ -3230,6 +3230,42 @@ grant execute on function public.listar_temporizadores(text) to anon, authentica
 grant execute on function public.obtener_temporizador(text, uuid) to anon, authenticated;
 grant execute on function public.borrar_temporizador(text, uuid) to anon, authenticated;
 
+drop function if exists public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb);
+create or replace function public.editar_temporizador(p_token text, p_id uuid, p_nombre text, p_fin timestamptz, p_descripcion text default '', p_imagenes jsonb default '[]'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; nom text; des text; imgs jsonb := '[]'::jsonb; e jsonb; px int; py int; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
+  if char_length(nom) > 60 then return jsonb_build_object('ok', false, 'error', 'nombre_largo'); end if;
+  des := btrim(regexp_replace(coalesce(p_descripcion, ''), '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ' ', 'g'));
+  if char_length(des) > 500 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
+  if p_fin is null then return jsonb_build_object('ok', false, 'error', 'fecha_pasada'); end if;
+  if p_fin > now() + interval '10 years' then return jsonb_build_object('ok', false, 'error', 'fecha_lejana'); end if;
+  if p_imagenes is null or jsonb_typeof(p_imagenes) <> 'array' then return jsonb_build_object('ok', false, 'error', 'imagen_formato'); end if;
+  if jsonb_array_length(p_imagenes) > 1 then return jsonb_build_object('ok', false, 'error', 'muchas_imagenes'); end if;
+  for e in select jsonb_array_elements(p_imagenes) loop
+    if jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'd') <> 'string'
+       or (e ->> 'd') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$'
+       or char_length(e ->> 'd') > 150000 then
+      return jsonb_build_object('ok', false, 'error', 'imagen_formato');
+    end if;
+    px := 50; py := 50;
+    if jsonb_typeof(e -> 'x') = 'number' then px := greatest(0, least(100, round((e ->> 'x')::numeric)::int)); end if;
+    if jsonb_typeof(e -> 'y') = 'number' then py := greatest(0, least(100, round((e ->> 'y')::numeric)::int)); end if;
+    imgs := imgs || jsonb_build_array(jsonb_build_object('d', e ->> 'd', 'x', px, 'y', py));
+  end loop;
+  update public.temporizadores set nombre = nom, descripcion = des, fin = p_fin, imagenes = imgs where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) from public, anon, authenticated;
+grant execute on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) to anon, authenticated;
+
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_banner_pos(text, int, int) from public, anon, authenticated;
 revoke all on function public.cambiar_estado_texto(text, text) from public, anon, authenticated;

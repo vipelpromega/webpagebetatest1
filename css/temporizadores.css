@@ -180,3 +180,13 @@ body.tz-abierto { overflow: hidden; }
   .tz-prog > span, .tzd-barra > span { transition: none; }
 }
 body.eventos-ancho { --content-w: 1600px; }
+
+/* ---------- Menú del clic derecho ---------- */
+.tz-menu { position: fixed; z-index: 1300; min-width: 170px; padding: 4px; display: flex; flex-direction: column; gap: 2px; background: var(--flyout); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-dialog, 0 8px 28px rgba(0, 0, 0, .35)); animation: tz-menu-entra .14s var(--ease-out, ease) both; transform-origin: top left; }
+@keyframes tz-menu-entra { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+.tz-menu-op { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--text); text-align: left; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.tz-menu-op svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tz-menu-op:hover, .tz-menu-op:focus-visible { background: var(--subtle-hover); outline: none; }
+.tz-menu-op.peligro { color: #c42b1c; }
+@media (prefers-color-scheme: dark) { .tz-menu-op.peligro { color: #ff99a4; } }
+@media (prefers-reduced-motion: reduce) { .tz-menu { animation: none; } }

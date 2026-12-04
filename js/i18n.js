@@ -405,6 +405,8 @@
 
   Object.assign(EN, { "Estado": "Status", "Descripción": "Description" });
 
+  Object.assign(EN, { "Editar": "Edit", "Eliminar": "Delete", "Guardar": "Save", "Editar temporizador": "Edit timer" });
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

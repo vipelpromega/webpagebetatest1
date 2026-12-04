@@ -266,9 +266,8 @@
     if (p[0] === "temporizadores" && p[1] && RE_ID.test(p[1])) abrirDetalle(p[1]); else cerrarDetalle();
   }
 
-  function confirmarBorrado() {
-    if (!detalleActual) return;
-    var it = detalleActual.it;
+  function confirmarBorrado(it) {
+    if (!it) return;
     var cont = el("div", "tarjeta-form");
     cont.appendChild(el("p", "nota tarjeta-desc", t("Se borrará para todos y no se puede deshacer.") + " «" + it.nombre + "»"));
     var err = el("p", "f-error"); err.setAttribute("role", "alert");
@@ -282,13 +281,13 @@
       si.disabled = true;
       A.borrarTemporizador(it.id).then(function (r) {
         if (!r || !r.ok) { si.disabled = false; err.textContent = A.textoError(r && r.error); return; }
-        tj.cerrar(); huella = ""; location.hash = "#temporizadores"; cargar();
+        tj.cerrar(); huella = ""; if (detalleActual) location.hash = "#temporizadores"; cargar(true);
       }, function () { si.disabled = false; err.textContent = t("Ocurrió un error. Inténtalo de nuevo."); });
     });
   }
 
   // ---------- Crear ----------
-  function abrirCrear() {
+  function abrirCrear(edit) {
     var img = null;   // { d, x, y }
     var ocupado = 0;
     var f = el("form", "tarjeta-form tz-form"); f.noValidate = true; f.autocomplete = "off";
@@ -299,7 +298,7 @@
 
     var fh = el("div", "tz-f-fila");
     var fecha = el("input", "f-input"); fecha.type = "date"; fecha.id = "tz-f-fecha";
-    var hoy = new Date(); fecha.min = hoy.getFullYear() + "-" + pad(hoy.getMonth() + 1) + "-" + pad(hoy.getDate());
+    var hoy = new Date(); if (!edit) fecha.min = hoy.getFullYear() + "-" + pad(hoy.getMonth() + 1) + "-" + pad(hoy.getDate());
     var hora = el("input", "f-input"); hora.type = "time"; hora.id = "tz-f-hora"; hora.value = "12:00";
     var c1 = el("div"), c2 = el("div");
     var l1 = el("label", "f-label", t("Fecha")); l1.htmlFor = "tz-f-fecha"; var b1 = el("div", "f-box"); b1.appendChild(fecha); c1.append(l1, b1);
@@ -383,16 +382,22 @@
         previas.forEach(function (q) { ponerImagen(q.img, img); });
       });
     });
+    if (edit) {
+      var df = new Date(edit.fin);
+      nombre.value = edit.nombre; desc.value = edit.descripcion || ""; pc();
+      fecha.value = df.getFullYear() + "-" + pad(df.getMonth() + 1) + "-" + pad(df.getDate()); hora.value = pad(df.getHours()) + ":" + pad(df.getMinutes());
+      var i0 = (Array.isArray(edit.imagenes) ? edit.imagenes : []).filter(imgValida)[0]; if (i0) img = { d: i0.d, x: Number(i0.x) || 50, y: Number(i0.y) || 50 };
+    }
     pintaPrevias();
     f.append(accs, arch, aviso, ayuda, previasBox);
 
     var error = el("p", "f-error"); error.setAttribute("role", "alert");
-    var ok = el("button", "btn", t("Crear")); ok.type = "submit";
+    var ok = el("button", "btn", t(edit ? "Guardar" : "Crear")); ok.type = "submit";
     var no = el("button", "btn secondary", t("Cancelar")); no.type = "button";
     var fila = el("div", "clave-botones"); fila.append(no, ok);
     f.append(error, fila);
 
-    var tj = window.Tarjeta.abrir("Nuevo temporizador", f, nombre);
+    var tj = window.Tarjeta.abrir(edit ? "Editar temporizador" : "Nuevo temporizador", f, nombre);
     tj.nodo.classList.add("tz-tarjeta");
     no.addEventListener("click", tj.cerrar);
     f.addEventListener("submit", function (e) {
@@ -402,15 +407,43 @@
       if (!fecha.value || !hora.value) { error.textContent = t("Elige la fecha y la hora."); (fecha.value ? hora : fecha).focus(); return; }
       var p = fecha.value.split("-").map(Number), q = hora.value.split(":").map(Number);
       var fin = new Date(p[0], p[1] - 1, p[2], q[0], q[1], 0);
-      if (isNaN(fin) || fin.getTime() <= ahora()) { error.textContent = A.textoError("fecha_pasada"); fecha.focus(); return; }
+      if (isNaN(fin) || (!edit && fin.getTime() <= ahora())) { error.textContent = A.textoError("fecha_pasada"); fecha.focus(); return; }
       if (ocupado) { error.textContent = t("Espera a que terminen de cargar las imágenes."); return; }
       ok.disabled = true;
-      A.crearTemporizador(nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y }] : []).then(function (r) {
+      (edit ? A.editarTemporizador(edit.id, nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y }] : []) : A.crearTemporizador(nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y }] : [])).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
-        tj.cerrar(); huella = ""; cargar(true);
+        tj.cerrar(); huella = ""; cargar(true); if (edit && detalleActual && detalleActual.it.id === edit.id) { detalleActual = null; ruta(); }
       }, function () { ok.disabled = false; error.textContent = t("Ocurrió un error. Inténtalo de nuevo."); });
     });
+  }
+
+  // ---------- Menú del clic derecho (solo quien puede crear: fundadores y @yauyo) ----------
+  var menu = null;
+  function cerrarMenu() { if (menu) { menu.remove(); menu = null; } }
+  function abrirMenu(ev, id) {
+    cerrarMenu();
+    var m = el("div", "tz-menu"); m.setAttribute("role", "menu");
+    function op(txt, icono, fn, peligro) {
+      var b = el("button", "tz-menu-op" + (peligro ? " peligro" : "")); b.type = "button"; b.setAttribute("role", "menuitem");
+      b.innerHTML = icono; b.appendChild(el("span", "", t(txt)));
+      b.addEventListener("click", function () { cerrarMenu(); fn(); }); m.appendChild(b); return b;
+    }
+    function con(fn) {
+      return function () {
+        A.obtenerTemporizador(id).then(function (r) {
+          if (!r || !r.ok || !r.item) { A.toast({ icono: A.iconos.reloj, tipo: "aviso", ms: 4000, texto: A.textoError(r && r.error) }); return; }
+          fn(r.item);
+        });
+      };
+    }
+    var primero = op("Editar", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>', con(abrirCrear));
+    op("Eliminar", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>', con(confirmarBorrado), true);
+    document.body.appendChild(m); menu = m;
+    var x = ev.clientX || 20, y = ev.clientY || 20;
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + "px";
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + "px";
+    primero.focus();
   }
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -419,9 +452,26 @@
     modoLista(v, false);
     $("tz-v-rejilla").addEventListener("click", function () { modoLista("rejilla", true); });
     $("tz-v-lista").addEventListener("click", function () { modoLista("lista", true); });
-    $("tz-nuevo").addEventListener("click", abrirCrear);
+    $("tz-nuevo").addEventListener("click", function () { abrirCrear(null); });
+    $("tz-lista").addEventListener("contextmenu", function (e) {
+      var a = e.target.closest ? e.target.closest(".tz-card") : null;
+      if (!a || !puedeCrear) { cerrarMenu(); return; }   // los demás usuarios ven el menú normal del navegador
+      var id = (a.getAttribute("href") || "").split("#")[2];
+      if (!RE_ID.test(id || "")) return;
+      e.preventDefault(); abrirMenu(e, id);
+    });
+    document.addEventListener("pointerdown", function (e) { if (menu && !menu.contains(e.target)) cerrarMenu(); }, true);
+    window.addEventListener("scroll", cerrarMenu, true); window.addEventListener("resize", cerrarMenu); window.addEventListener("blur", cerrarMenu);
+    document.addEventListener("keydown", function (e) {
+      if (!menu) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarMenu(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); var ops = Array.prototype.slice.call(menu.querySelectorAll("button")), i = ops.indexOf(document.activeElement);
+        ops[(i + (e.key === "ArrowDown" ? 1 : ops.length - 1)) % ops.length].focus();
+      }
+    }, true);
     $("tzd-volver").addEventListener("click", function () { location.hash = "#temporizadores"; });
-    $("tzd-borrar").addEventListener("click", confirmarBorrado);
+    $("tzd-borrar").addEventListener("click", function () { if (detalleActual) confirmarBorrado(detalleActual.it); });
     $("tzd-info").addEventListener("click", alternarPanel);
     $("tzd-pcerrar").addEventListener("click", function () { if ($("tzd-panel").classList.contains("activo")) alternarPanel(); $("tzd-info").focus(); });
     document.addEventListener("keydown", function (e) {
