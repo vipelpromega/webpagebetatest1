@@ -190,3 +190,10 @@ body.eventos-ancho { --content-w: 1600px; }
 .tz-menu-op.peligro { color: #c42b1c; }
 @media (prefers-color-scheme: dark) { .tz-menu-op.peligro { color: #ff99a4; } }
 @media (prefers-reduced-motion: reduce) { .tz-menu { animation: none; } }
+.tz-menu-op.marcada svg { fill: currentColor; fill-opacity: .25; color: var(--accent); }
+.tz-menu-ok { margin-left: auto; padding-left: 14px; font-size: 13px; color: var(--accent); }
+.tz-menu-op { white-space: nowrap; }
+
+/* ---------- Fondo de «Evento importante» ---------- */
+.latidos { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1s ease; }
+body.eventos-ancho .page { position: relative; z-index: 1; }

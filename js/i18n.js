@@ -407,6 +407,8 @@
 
   Object.assign(EN, { "Editar": "Edit", "Eliminar": "Delete", "Guardar": "Save", "Editar temporizador": "Edit timer" });
 
+  Object.assign(EN, { "Evento importante": "Important event" });
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

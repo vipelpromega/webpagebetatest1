@@ -133,8 +133,20 @@
     if ($("tzd-panel").classList.contains("activo") && !escribiendo) pintarEstado(b.listo);
   }
 
+  // «Evento importante»: a menos de 2 días del final se activan las partículas y los latidos del fondo
+  var DOS_DIAS = 2 * 864e5;
+  function latidosFondo(ya) {
+    if (!window.Latidos) return;
+    var k = 0;
+    tarjetas.forEach(function (c) {
+      var resta = c.fin - ya;
+      if (c.it.importante && resta > 0 && resta < DOS_DIAS) k = Math.max(k, 1 - resta / DOS_DIAS);
+    });
+    window.Latidos.poner(k > 0 ? .45 + .55 * k : 0);
+  }
   function tic() {
     var ya = ahora();
+    latidosFondo(ya);
     for (var i = 0; i < tarjetas.length; i++) pintarTarjeta(tarjetas[i], ya);
     pintarDetalle(ya);
   }
@@ -157,7 +169,7 @@
       if (r.ahora) { var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now(); }
       puedeCrear = !!r.puede_crear; $("tz-nuevo").hidden = !puedeCrear;
       var items = (r.items || []).filter(function (x) { return x && RE_ID.test(x.id); });
-      var h = JSON.stringify(items.map(function (x) { return [x.id, x.nombre, x.fin, x.portada ? x.portada.d.length : 0]; }));
+      var h = JSON.stringify(items.map(function (x) { return [x.id, x.nombre, x.fin, !!x.importante, x.portada ? x.portada.d.length : 0]; }));
       if (h !== huella) { huella = h; pintarLista(items); }
     }, function () { cargando = false; });
   }
@@ -437,8 +449,18 @@
         });
       };
     }
+    var actual = tarjetas.filter(function (c) { return c.it.id === id; })[0], esImp = !!(actual && actual.it.importante);
     var primero = op("Editar", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>', con(abrirCrear));
     op("Eliminar", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>', con(confirmarBorrado), true);
+    var imp = op("Evento importante", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></svg>', function () {
+      A.marcarTemporizadorImportante(id, !esImp).then(function (r) {
+        if (!r || !r.ok) { A.toast({ icono: A.iconos.reloj, tipo: "aviso", ms: 4000, texto: A.textoError(r && r.error) }); return; }
+        huella = ""; cargar(true);
+      });
+    });
+    m.insertBefore(imp, imp.previousSibling);   // orden: Editar, Evento importante, Eliminar
+    imp.setAttribute("role", "menuitemcheckbox"); imp.setAttribute("aria-checked", String(esImp));
+    if (esImp) { imp.classList.add("marcada"); imp.appendChild(el("span", "tz-menu-ok", "✓")); }
     document.body.appendChild(m); menu = m;
     var x = ev.clientX || 20, y = ev.clientY || 20;
     m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + "px";

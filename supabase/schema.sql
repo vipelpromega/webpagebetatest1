@@ -3137,6 +3137,8 @@ create table if not exists public.temporizadores (
   creado      timestamptz not null default now()
 );
 create index if not exists temporizadores_fin_idx on public.temporizadores (fin);
+-- «Evento importante»: dos días antes del final la página muestra partículas y destellos de fondo
+alter table public.temporizadores add column if not exists importante boolean not null default false;
 alter table public.temporizadores enable row level security;
 
 drop function if exists public.crear_temporizador(text, text, timestamptz, text, jsonb);
@@ -3186,7 +3188,7 @@ begin
   return jsonb_build_object('ok', true, 'ahora', now(), 'puede_crear', privado.puede_eventos(v.id),
     'items', coalesce((
       select jsonb_agg(x order by o1, o2) from (
-        select jsonb_build_object('id', t.id, 'nombre', t.nombre, 'fin', t.fin, 'creado', t.creado,
+        select jsonb_build_object('id', t.id, 'nombre', t.nombre, 'fin', t.fin, 'creado', t.creado, 'importante', t.importante,
                  'portada', case when jsonb_array_length(t.imagenes) > 0 then t.imagenes -> 0 else null end) as x,
                (t.fin <= now()) as o1,
                case when t.fin <= now() then -extract(epoch from t.fin) else extract(epoch from t.fin) end as o2
@@ -3203,7 +3205,7 @@ begin
   if t.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   select * into u from public.usuarios where id = t.de;
   return jsonb_build_object('ok', true, 'ahora', now(), 'puede_borrar', privado.puede_eventos(v.id),
-    'item', jsonb_build_object('id', t.id, 'nombre', t.nombre, 'descripcion', t.descripcion, 'fin', t.fin, 'creado', t.creado,
+    'item', jsonb_build_object('id', t.id, 'nombre', t.nombre, 'descripcion', t.descripcion, 'fin', t.fin, 'creado', t.creado, 'importante', t.importante,
               'imagenes', t.imagenes, 'de', jsonb_build_object('nombre', u.nombre, 'usuario', u.usuario)));
 end $$;
 
@@ -3265,6 +3267,22 @@ begin
 end $$;
 revoke all on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) from public, anon, authenticated;
 grant execute on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) to anon, authenticated;
+
+drop function if exists public.marcar_temporizador_importante(text, uuid, boolean);
+create or replace function public.marcar_temporizador_importante(p_token text, p_id uuid, p_valor boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  update public.temporizadores set importante = coalesce(p_valor, false) where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true, 'importante', coalesce(p_valor, false));
+end $$;
+revoke all on function public.marcar_temporizador_importante(text, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.marcar_temporizador_importante(text, uuid, boolean) to anon, authenticated;
 
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_banner_pos(text, int, int) from public, anon, authenticated;
