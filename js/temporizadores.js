@@ -119,8 +119,8 @@
   }
   function pintarEstado(listo) {
     if (estadoPrevio === listo) return; estadoPrevio = listo;
-    var e = $("tzd-pestado"); e.textContent = ""; e.appendChild(document.createTextNode(t("Estado:") + " "));
-    e.appendChild(el("span", listo ? "tzd-fin-txt" : "online-green", listo ? t("Finalizado") : t("En curso")));
+    var e = $("tzd-pestado"); e.textContent = "";
+    e.appendChild(el("span", "ip-pill " + (listo ? "tzd-fin-txt" : "online-green"), listo ? t("Finalizado") : t("En curso")));
   }
   function pintarDetalle(ya) {
     if (!detalleActual) return;
@@ -212,8 +212,8 @@
     temposPanel.push(setTimeout(function () {
       tituloAzar(tit, t("Información"));
       temposPanel.push(setTimeout(function () {
-        maquina(fe, t("Fecha:") + " " + fechaLarga(it.fin), function () {
-          maquina(es, t("Estado:") + " " + (b.listo ? t("Finalizado") : t("En curso")), function () {
+        maquina(fe, fechaLarga(it.fin), function () {
+          maquina(es, b.listo ? t("Finalizado") : t("En curso"), function () {
             escribiendo = false; pintarEstado(desglose(detalleActual ? detalleActual.fin : 0, ahora()).listo);
             maquina(de, it.descripcion || t("Sin descripción."), function () { ft.hidden = !ft.firstChild; });
           });
@@ -423,8 +423,10 @@
     $("tzd-volver").addEventListener("click", function () { location.hash = "#temporizadores"; });
     $("tzd-borrar").addEventListener("click", confirmarBorrado);
     $("tzd-info").addEventListener("click", alternarPanel);
+    $("tzd-pcerrar").addEventListener("click", function () { if ($("tzd-panel").classList.contains("activo")) alternarPanel(); $("tzd-info").focus(); });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && detalleActual && !document.querySelector(".tarjeta-fondo")) location.hash = "#temporizadores";
+      if (e.key !== "Escape" || !detalleActual || document.querySelector(".tarjeta-fondo")) return;
+      if ($("tzd-panel").classList.contains("activo")) alternarPanel(); else location.hash = "#temporizadores";
     });
     window.addEventListener("hashchange", ruta);
     setInterval(tic, 250); // 4 veces por segundo: el cambio de segundo se ve puntual y sin saltos

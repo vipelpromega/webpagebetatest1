@@ -403,6 +403,8 @@
     "La imagen no se pudo usar (usa PNG, JPG o WebP).": "The image couldn't be used (use PNG, JPG or WebP)."
   });
 
+  Object.assign(EN, { "Estado": "Status", "Descripción": "Description" });
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);
