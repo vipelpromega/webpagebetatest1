@@ -179,3 +179,4 @@ body.tz-abierto { overflow: hidden; }
   .tz-item, .tz-card, .tz-fondo img, .tz-orbe, .tz-detalle { animation: none; transition: none; }
   .tz-prog > span, .tzd-barra > span { transition: none; }
 }
+body.eventos-ancho { --content-w: 1600px; }
