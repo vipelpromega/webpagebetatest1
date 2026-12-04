@@ -510,7 +510,15 @@
     demasiadas: "Has enviado demasiadas solicitudes. Inténtalo más tarde.",
     ya_pendiente: "Ya tienes una solicitud pendiente.",
     usuario: "Escribe un nombre de usuario válido.",
-    limite: "Llegaste al límite de usuarios bloqueados."
+    limite: "Llegaste al límite de usuarios bloqueados.",
+    limite_temporizadores: "Se alcanzó el máximo de temporizadores. Borra alguno antes de crear otro.",
+    nombre_vacio: "Escribe el nombre del evento.",
+    nombre_largo: "El nombre es demasiado largo (máx. 60 caracteres).",
+    descripcion_larga: "La descripción es demasiado larga (máx. 500 caracteres).",
+    fecha_pasada: "La fecha y la hora deben ser futuras.",
+    fecha_lejana: "La fecha no puede pasar de 10 años.",
+    imagen_formato: "Alguna imagen no es válida o es demasiado grande.",
+    muchas_imagenes: "Puedes añadir hasta 4 imágenes."
   };
   function textoError(c) { return tr_(ERRORES[c] || mensaje({ error: c })); }
   function conSesion(nombre, args) {
@@ -587,6 +595,11 @@
   function retirarEncuesta(id) { return conSesion("retirar_encuesta", { p_id: id }); }
   function encuestaSinVotar() { return conSesion("encuesta_sin_votar", {}); }
   function ultimoAnuncio() { return rpc("ultimo_anuncio", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); }
+  // Eventos → Temporizadores (los crean fundadores y @yauyo; los ven todas las cuentas)
+  function listarTemporizadores() { return conSesion("listar_temporizadores", {}); }
+  function obtenerTemporizador(id) { return conSesion("obtener_temporizador", { p_id: id }); }
+  function crearTemporizador(nombre, fin, descripcion, imagenes) { return conSesion("crear_temporizador", { p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
+  function borrarTemporizador(id) { return conSesion("borrar_temporizador", { p_id: id }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
   function retirarMensaje(id) { return conSesion("retirar_mensaje_global", { p_id: id }); }
@@ -812,6 +825,8 @@
     votarEncuesta: votarEncuesta,
     retirarEncuesta: retirarEncuesta,
     encuestaSinVotar: encuestaSinVotar,
+    listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
+    crearTemporizador: crearTemporizador, borrarTemporizador: borrarTemporizador,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

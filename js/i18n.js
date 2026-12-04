@@ -380,6 +380,22 @@
     "La pregunta es demasiado larga (máx. 200 caracteres).": "The question is too long (max. 200 characters).", "Las opciones no son válidas.": "The options are not valid.", "Ninguna opción puede estar vacía.": "No option can be empty.", "Una opción es demasiado larga (máx. 100 caracteres).": "An option is too long (max. 100 characters).", "Hay opciones repetidas.": "There are repeated options.", "Añade al menos 2 opciones.": "Add at least 2 options.", "Puedes añadir hasta 10 opciones.": "You can add up to 10 options."
   });
 
+  Object.assign(EN, {
+    "Subcategorías de Eventos": "Event subcategories", "Cuentas regresivas hasta una fecha": "Countdowns to a date",
+    "Temporizador rápido": "Quick timer", "Cuadrícula": "Grid", "Lista vertical": "Vertical list", "Crear temporizador": "Create timer",
+    "Todavía no hay temporizadores.": "There are no timers yet.", "Finalizó": "Ended", "Finaliza en:": "Ends in:", "Finaliza el": "Ends on",
+    "Este temporizador ya terminó": "This timer has already ended", "Meses": "Months", "Días": "Days", "Horas": "Hours", "Minutos": "Minutes", "Segundos": "Seconds",
+    "Volver": "Back", "Borrar temporizador": "Delete timer", "¿Borrar este temporizador?": "Delete this timer?", "Se borrará para todos y no se puede deshacer.": "It will be deleted for everyone and can't be undone.",
+    "Borrar": "Delete", "Nuevo temporizador": "New timer", "Nombre del evento": "Event name", "Fecha": "Date", "Hora": "Time", "Crear": "Create",
+    "Descripción (opcional)": "Description (optional)", "Imágenes (hasta 4)": "Images (up to 4)", "Añadir imágenes": "Add images", "Portada": "Cover", "Imagen": "Image",
+    "Vista previa: arrastra para encuadrar la imagen": "Preview: drag to frame the image", "Arrastra la vista previa para encuadrar la imagen. La primera es la portada.": "Drag the preview to frame the image. The first one is the cover.",
+    "Mover antes": "Move earlier", "Mover después": "Move later", "Elige la fecha y la hora.": "Choose the date and time.", "Ej.: Navidad": "E.g.: Christmas",
+    "Escribe el nombre del evento.": "Enter the event name.", "El nombre es demasiado largo (máx. 60 caracteres).": "The name is too long (max. 60 characters).",
+    "La descripción es demasiado larga (máx. 500 caracteres).": "The description is too long (max. 500 characters).", "La fecha y la hora deben ser futuras.": "The date and time must be in the future.",
+    "La fecha no puede pasar de 10 años.": "The date can't be more than 10 years away.", "Alguna imagen no es válida o es demasiado grande.": "An image is invalid or too large.",
+    "Puedes añadir hasta 4 imágenes.": "You can add up to 4 images.", "Se alcanzó el máximo de temporizadores. Borra alguno antes de crear otro.": "The timer limit was reached. Delete one before creating another."
+  });
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

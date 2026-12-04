@@ -3,11 +3,11 @@
   "use strict";
   var vistas = { temporizadores: document.getElementById("vista-temporizadores"), eventos: document.getElementById("vista-eventos") };
   var sub = document.getElementById("eventos-sub");
-  var TEXTOS = { temporizadores: "Cuenta regresiva simple", eventos: "Tus eventos" };
+  var TEXTOS = { temporizadores: "Cuentas regresivas hasta una fecha", eventos: "Tus eventos" };
   if (!vistas.temporizadores || !vistas.eventos) return;
 
   function actual() {
-    var h = (location.hash || "").replace("#", "");
+    var h = (location.hash || "").replace("#", "").split("#")[0];
     return vistas[h] ? h : "temporizadores";
   }
   function mostrar(nombre, animar) {
@@ -21,7 +21,7 @@
       } else if (!visible) v.hidden = true;
     });
     if (sub) sub.textContent = TEXTOS[nombre];
-    document.querySelectorAll(".side-sub a").forEach(function (a) {
+    document.querySelectorAll(".side-sub a, .ev-tabs a").forEach(function (a) {
       if (a.getAttribute("data-vista") === nombre) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
   }

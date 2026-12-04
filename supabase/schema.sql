@@ -3115,6 +3115,121 @@ grant execute on function public.retirar_encuesta(text, uuid) to anon, authentic
 grant execute on function public.finalizar_encuesta(text, uuid) to anon, authenticated;
 grant execute on function public.encuesta_sin_votar(text) to anon, authenticated;
 
+-- =====================================================================
+--  Eventos → Temporizadores (cuenta regresiva hasta una fecha)
+--  Los crean solo los fundadores y @yauyo; los ven todas las cuentas.
+-- =====================================================================
+create or replace function privado.puede_eventos(p_uid uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.usuarios u
+                  where u.id = p_uid and not u.suspendida
+                    and (u.es_fundador or lower(u.usuario) = 'yauyo'))
+$$;
+
+create table if not exists public.temporizadores (
+  id          uuid primary key default gen_random_uuid(),
+  de          uuid not null references public.usuarios (id) on delete cascade,
+  nombre      text not null check (char_length(nombre) between 1 and 60),
+  descripcion text not null default '' check (char_length(descripcion) <= 500),
+  fin         timestamptz not null,
+  -- lista de { d: imagen (data URL), x: 0..100, y: 0..100 } (x, y = punto de enfoque)
+  imagenes    jsonb not null default '[]'::jsonb,
+  creado      timestamptz not null default now()
+);
+create index if not exists temporizadores_fin_idx on public.temporizadores (fin);
+alter table public.temporizadores enable row level security;
+
+drop function if exists public.crear_temporizador(text, text, timestamptz, text, jsonb);
+create or replace function public.crear_temporizador(p_token text, p_nombre text, p_fin timestamptz, p_descripcion text default '', p_imagenes jsonb default '[]'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; nom text; des text; imgs jsonb := '[]'::jsonb; e jsonb; n uuid; px int; py int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
+  if char_length(nom) > 60 then return jsonb_build_object('ok', false, 'error', 'nombre_largo'); end if;
+  des := btrim(regexp_replace(coalesce(p_descripcion, ''), '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]', ' ', 'g'));
+  if char_length(des) > 500 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
+  if p_fin is null or p_fin <= now() then return jsonb_build_object('ok', false, 'error', 'fecha_pasada'); end if;
+  if p_fin > now() + interval '10 years' then return jsonb_build_object('ok', false, 'error', 'fecha_lejana'); end if;
+  if p_imagenes is null or jsonb_typeof(p_imagenes) <> 'array' then return jsonb_build_object('ok', false, 'error', 'imagen_formato'); end if;
+  if jsonb_array_length(p_imagenes) > 4 then return jsonb_build_object('ok', false, 'error', 'muchas_imagenes'); end if;
+  for e in select jsonb_array_elements(p_imagenes) loop
+    if jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'd') <> 'string'
+       or (e ->> 'd') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$'
+       or char_length(e ->> 'd') > 150000 then
+      return jsonb_build_object('ok', false, 'error', 'imagen_formato');
+    end if;
+    px := 50; py := 50;
+    if jsonb_typeof(e -> 'x') = 'number' then px := greatest(0, least(100, round((e ->> 'x')::numeric)::int)); end if;
+    if jsonb_typeof(e -> 'y') = 'number' then py := greatest(0, least(100, round((e ->> 'y')::numeric)::int)); end if;
+    imgs := imgs || jsonb_build_array(jsonb_build_object('d', e ->> 'd', 'x', px, 'y', py));
+  end loop;
+  if (select count(*) from public.temporizadores t where t.de = v.id and t.creado > now() - interval '10 minutes') >= 20 then
+    return jsonb_build_object('ok', false, 'error', 'demasiados');
+  end if;
+  if (select count(*) from public.temporizadores) >= 200 then return jsonb_build_object('ok', false, 'error', 'limite_temporizadores'); end if;
+  insert into public.temporizadores (de, nombre, descripcion, fin, imagenes) values (v.id, nom, des, p_fin, imgs) returning id into n;
+  perform privado.evento('temporizador', jsonb_build_object('usuario', v.usuario));
+  return jsonb_build_object('ok', true, 'id', n);
+end $$;
+
+-- Lista (sin descripción; solo la imagen de portada). Primero los que aún corren, por cercanía; luego los terminados.
+create or replace function public.listar_temporizadores(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'ahora', now(), 'puede_crear', privado.puede_eventos(v.id),
+    'items', coalesce((
+      select jsonb_agg(x order by o1, o2) from (
+        select jsonb_build_object('id', t.id, 'nombre', t.nombre, 'fin', t.fin, 'creado', t.creado,
+                 'portada', case when jsonb_array_length(t.imagenes) > 0 then t.imagenes -> 0 else null end) as x,
+               (t.fin <= now()) as o1,
+               case when t.fin <= now() then -extract(epoch from t.fin) else extract(epoch from t.fin) end as o2
+          from public.temporizadores t order by o1, o2 limit 60) q), '[]'::jsonb));
+end $$;
+
+create or replace function public.obtener_temporizador(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t public.temporizadores; u public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select * into t from public.temporizadores where id = p_id;
+  if t.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  select * into u from public.usuarios where id = t.de;
+  return jsonb_build_object('ok', true, 'ahora', now(), 'puede_borrar', privado.puede_eventos(v.id),
+    'item', jsonb_build_object('id', t.id, 'nombre', t.nombre, 'descripcion', t.descripcion, 'fin', t.fin, 'creado', t.creado,
+              'imagenes', t.imagenes, 'de', jsonb_build_object('nombre', u.nombre, 'usuario', u.usuario)));
+end $$;
+
+create or replace function public.borrar_temporizador(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.temporizadores where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function privado.puede_eventos(uuid) from public, anon, authenticated;
+revoke all on function public.crear_temporizador(text, text, timestamptz, text, jsonb) from public, anon, authenticated;
+revoke all on function public.listar_temporizadores(text) from public, anon, authenticated;
+revoke all on function public.obtener_temporizador(text, uuid) from public, anon, authenticated;
+revoke all on function public.borrar_temporizador(text, uuid) from public, anon, authenticated;
+grant execute on function public.crear_temporizador(text, text, timestamptz, text, jsonb) to anon, authenticated;
+grant execute on function public.listar_temporizadores(text) to anon, authenticated;
+grant execute on function public.obtener_temporizador(text, uuid) to anon, authenticated;
+grant execute on function public.borrar_temporizador(text, uuid) to anon, authenticated;
+
 revoke all on function public.cambiar_banner(text, text) from public, anon, authenticated;
 revoke all on function public.cambiar_banner_pos(text, int, int) from public, anon, authenticated;
 revoke all on function public.cambiar_estado_texto(text, text) from public, anon, authenticated;

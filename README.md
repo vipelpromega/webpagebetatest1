@@ -7,7 +7,10 @@ cualquier dispositivo.
 ## Páginas
 
 - **Casa** (`index.html`): página principal.
-- **Eventos** (`eventos.html`, antes «Temporizador»): en la barra lateral tiene una flecha (solo visible con la barra extendida) que despliega una lista con viñetas: **Temporizadores** (`#temporizadores`, la cuenta regresiva) y **Eventos** (`#eventos`, por ahora sin eventos). Solo para usuarios registrados. `temporizador.html` redirige a la nueva página.
+- **Eventos** (`eventos.html`, antes «Temporizador»): las subcategorías **Temporizadores** (`#temporizadores`) y **Eventos** (`#eventos`, por ahora vacía) están como pestañas con icono en la página y como lista desplegable en la barra (flecha solo visible con la barra extendida; la lista se cierra al contraer la barra). Solo para usuarios registrados. `temporizador.html` redirige a la nueva página.
+  - **Temporizadores**: lista en cuadrícula (por defecto) o vertical (se recuerda). Cada tarjeta muestra `meses:días:horas:minutos:segundos`, el nombre, una barra con el tiempo restante (color de acento de quien mira) y, en la vista vertical, «Finaliza en: 5m 0d → 23h 0m → 59m 0s». Un clic abre `eventos.html#temporizadores#<id>`: pantalla completa con el reloj, esferas con desenfoque que se mueven, descripción e imágenes.
+  - **Crear / borrar** (botón «+» y papelera): solo fundadores y @yauyo (lo comprueba el servidor: `crear_temporizador`, `borrar_temporizador`). Nombre, fecha, hora, descripción (máx. 500) y hasta 4 imágenes con vista previa: se reordenan con ‹ › y se encuadran arrastrando la vista previa; la primera es la portada. Tabla `temporizadores` (ejecuta `supabase/schema.sql`).
+  - El «Temporizador rápido» de antes sigue disponible, plegado al final de la lista.
 - **Configuración** (`configuracion.html`): tema claro/oscuro y cuenta (nombre de visualización,
   cerrar sesión).
 

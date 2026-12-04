@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/tarjeta.css">
   <link rel="stylesheet" href="css/fondos.css">
   <link rel="stylesheet" href="css/temporizador.css">
+  <link rel="stylesheet" href="css/temporizadores.css">
 </head>
 <body data-acceso="miembro">
   <nav class="sidebar" aria-label="Navegación principal">
@@ -49,8 +50,8 @@
       </div>
       <div class="side-sub" id="sub-eventos">
         <ul>
-          <li><a href="eventos.html#temporizadores" data-vista="temporizadores">Temporizadores</a></li>
-          <li><a href="eventos.html#eventos" data-vista="eventos">Eventos</a></li>
+          <li><a href="eventos.html#temporizadores" data-vista="temporizadores"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span>Temporizadores</span></a></li>
+          <li><a href="eventos.html#eventos" data-vista="eventos"><svg class="side-sub-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 12.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/></svg><span>Eventos</span></a></li>
         </ul>
       </div>
     </div>
@@ -63,31 +64,55 @@
   <div class="page">
     <header>
       <h1>Eventos</h1>
-      <p id="eventos-sub">Cuenta regresiva simple</p>
+      <p id="eventos-sub">Cuentas regresivas hasta una fecha</p>
+        <nav class="ev-tabs" aria-label="Subcategorías de Eventos">
+        <a href="#temporizadores" data-vista="temporizadores"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span>Temporizadores</span></a>
+        <a href="#eventos" data-vista="eventos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 12.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/></svg><span>Eventos</span></a>
+      </nav>
     </header>
 
+
     <main>
-      <section class="card vista" id="vista-temporizadores" aria-label="Temporizadores">
-        <div class="inputs" id="inputs">
-          <label>Horas
-            <input type="number" id="h" min="0" max="99" value="0" inputmode="numeric">
-          </label>
-          <label>Minutos
-            <input type="number" id="m" min="0" max="59" value="5" inputmode="numeric">
-          </label>
-          <label>Segundos
-            <input type="number" id="s" min="0" max="59" value="0" inputmode="numeric">
-          </label>
+      <section class="vista" id="vista-temporizadores" aria-label="Temporizadores">
+        <div class="tz-barra">
+          <div class="tz-vistas" role="group" aria-label="Vista de la lista">
+            <button type="button" class="panel-icono" id="tz-v-rejilla" data-vista-lista="rejilla" aria-pressed="true" aria-label="Cuadrícula" data-tooltip="Cuadrícula">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            </button>
+            <button type="button" class="panel-icono" id="tz-v-lista" data-vista-lista="lista" aria-pressed="false" aria-label="Lista vertical" data-tooltip="Lista vertical">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><rect x="3" y="10" width="18" height="4.5" rx="1.5"/><rect x="3" y="16" width="18" height="4.5" rx="1.5"/></svg>
+            </button>
+          </div>
+          <button type="button" class="panel-icono tz-nuevo" id="tz-nuevo" hidden aria-label="Crear temporizador" data-tooltip="Crear temporizador">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
         </div>
+        <ul class="tz-lista tz-rejilla" id="tz-lista" aria-live="polite"></ul>
+        <p class="nota tz-vacio" id="tz-vacio" hidden>Todavía no hay temporizadores.</p>
 
-        <div class="display" id="display" role="timer" aria-live="off">00:05:00</div>
-        <p class="status" id="status" aria-live="polite"></p>
-
-        <div class="controls">
-          <button class="btn" id="start">Iniciar</button>
-          <button class="btn secondary" id="pause" disabled>Pausar</button>
-          <button class="btn danger" id="reset">Reiniciar</button>
-        </div>
+        <details class="tz-rapido">
+          <summary>Temporizador rápido</summary>
+          <div class="card">
+            <div class="inputs" id="inputs">
+              <label>Horas
+                <input type="number" id="h" min="0" max="99" value="0" inputmode="numeric">
+              </label>
+              <label>Minutos
+                <input type="number" id="m" min="0" max="59" value="5" inputmode="numeric">
+              </label>
+              <label>Segundos
+                <input type="number" id="s" min="0" max="59" value="0" inputmode="numeric">
+              </label>
+            </div>
+            <div class="display" id="display" role="timer" aria-live="off">00:05:00</div>
+            <p class="status" id="status" aria-live="polite"></p>
+            <div class="controls">
+              <button class="btn" id="start">Iniciar</button>
+              <button class="btn secondary" id="pause" disabled>Pausar</button>
+              <button class="btn danger" id="reset">Reiniciar</button>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section class="card vista" id="vista-eventos" aria-label="Eventos" hidden>
@@ -95,12 +120,37 @@
         <p class="nota">Todavía no hay eventos.</p>
       </section>
     </main>
+  </div>
 
+  <!-- Detalle de un temporizador (pantalla completa) -->
+  <div class="tz-detalle" id="tz-detalle" role="dialog" aria-modal="true" aria-labelledby="tzd-nombre" hidden>
+    <div class="tz-orbes" id="tz-orbes" aria-hidden="true"></div>
+    <button type="button" class="panel-icono tzd-volver" id="tzd-volver" aria-label="Volver" data-tooltip="Volver">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button type="button" class="panel-icono tzd-borrar" id="tzd-borrar" hidden aria-label="Borrar temporizador" data-tooltip="Borrar temporizador">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+    </button>
+    <div class="tzd-centro">
+      <div class="tzd-reloj" id="tzd-reloj" role="timer" aria-live="off">
+        <div class="tzd-g"><span class="tzd-n" data-u="m">00</span><span class="tzd-l">Meses</span></div><span class="tzd-sep">:</span>
+        <div class="tzd-g"><span class="tzd-n" data-u="d">00</span><span class="tzd-l">Días</span></div><span class="tzd-sep">:</span>
+        <div class="tzd-g"><span class="tzd-n" data-u="h">00</span><span class="tzd-l">Horas</span></div><span class="tzd-sep">:</span>
+        <div class="tzd-g"><span class="tzd-n" data-u="i">00</span><span class="tzd-l">Minutos</span></div><span class="tzd-sep">:</span>
+        <div class="tzd-g"><span class="tzd-n" data-u="s">00</span><span class="tzd-l">Segundos</span></div>
+      </div>
+      <h2 class="tzd-nombre" id="tzd-nombre"></h2>
+      <p class="tzd-fecha" id="tzd-fecha"></p>
+      <p class="tzd-desc" id="tzd-desc"></p>
+      <div class="tzd-fotos" id="tzd-fotos"></div>
+    </div>
+    <div class="tzd-barra" aria-hidden="true"><span id="tzd-prog"></span></div>
   </div>
 
   <script src="js/tarjeta.js"></script>
   <script src="js/temporizador.js"></script>
   <script src="js/eventos.js"></script>
+  <script src="js/temporizadores.js"></script>
   <script src="js/preferencias.js"></script>
 </body>
 </html>
