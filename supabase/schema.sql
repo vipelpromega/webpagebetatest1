@@ -3132,7 +3132,7 @@ create table if not exists public.temporizadores (
   nombre      text not null check (char_length(nombre) between 1 and 60),
   descripcion text not null default '' check (char_length(descripcion) <= 500),
   fin         timestamptz not null,
-  -- lista de { d: imagen (data URL), x: 0..100, y: 0..100 } (x, y = punto de enfoque)
+  -- a lo sumo una imagen: [{ d: data URL, x: 0..100, y: 0..100 }] (x, y = punto de enfoque)
   imagenes    jsonb not null default '[]'::jsonb,
   creado      timestamptz not null default now()
 );
@@ -3155,7 +3155,7 @@ begin
   if p_fin is null or p_fin <= now() then return jsonb_build_object('ok', false, 'error', 'fecha_pasada'); end if;
   if p_fin > now() + interval '10 years' then return jsonb_build_object('ok', false, 'error', 'fecha_lejana'); end if;
   if p_imagenes is null or jsonb_typeof(p_imagenes) <> 'array' then return jsonb_build_object('ok', false, 'error', 'imagen_formato'); end if;
-  if jsonb_array_length(p_imagenes) > 4 then return jsonb_build_object('ok', false, 'error', 'muchas_imagenes'); end if;
+  if jsonb_array_length(p_imagenes) > 1 then return jsonb_build_object('ok', false, 'error', 'muchas_imagenes'); end if;
   for e in select jsonb_array_elements(p_imagenes) loop
     if jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'd') <> 'string'
        or (e ->> 'd') !~ '^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$'

@@ -101,17 +101,31 @@
     c.barra.parentNode.parentNode.classList.toggle("tz-fin", b.listo);
   }
 
+  var UNID = ["m", "d", "h", "i", "s"], pistas = {}, ultimosDig = {}, estadoPrevio = null;
+  function construirDigitos() {
+    UNID.forEach(function (u) {
+      var cont = document.querySelector('#tzd-reloj [data-u="' + u + '"]'); if (!cont || pistas[u]) return;
+      pistas[u] = [0, 1].map(function () {
+        var slot = el("div", "digit-slot"), pista = el("div", "digit-track");
+        for (var i = 9; i >= 0; i--) pista.appendChild(el("span", "", String(i)));
+        slot.appendChild(pista); cont.appendChild(slot); return pista;
+      });
+    });
+  }
+  function pintarEstado(listo) {
+    if (estadoPrevio === listo) return; estadoPrevio = listo;
+    var e = $("tzd-pestado"); e.textContent = ""; e.appendChild(document.createTextNode(t("Estado:") + " "));
+    e.appendChild(el("span", listo ? "tzd-fin-txt" : "online-green", listo ? t("Finalizado") : t("En curso")));
+  }
   function pintarDetalle(ya) {
     if (!detalleActual) return;
-    var b = desglose(detalleActual.fin, ya), d = $("tzd-reloj");
-    ["m", "d", "h", "i", "s"].forEach(function (u) {
-      var n = d.querySelector('[data-u="' + u + '"]'), v = pad(b[u]);
-      if (n.textContent !== v) n.textContent = v;
+    var b = desglose(detalleActual.fin, ya);
+    UNID.forEach(function (u) {
+      var v = pad(b[u]); if (ultimosDig[u] === v) return; ultimosDig[u] = v;
+      pistas[u].forEach(function (pista, i) { pista.style.transform = "translateY(-" + (9 - parseInt(v.charAt(i), 10)) * 10 + "%)"; });
     });
-    $("tzd-prog").style.width = (fraccion(detalleActual.it, ya) * 100).toFixed(2) + "%";
-    var f = $("tzd-fecha"), txt = b.listo ? t("Este temporizador ya terminó") : t("Finaliza el") + " " + fechaLarga(detalleActual.it.fin);
-    if (f.textContent !== txt) f.textContent = txt;
     $("tz-detalle").classList.toggle("tz-fin", b.listo);
+    if ($("tzd-panel").classList.contains("activo") && !escribiendo) pintarEstado(b.listo);
   }
 
   function tic() {
@@ -145,29 +159,63 @@
 
   function modoLista(m, guardar) {
     if (m !== "lista") m = "rejilla";
-    var ul = $("tz-lista"); ul.classList.toggle("tz-rejilla", m === "rejilla"); ul.classList.toggle("tz-vertical", m === "lista");
+    var ul = $("tz-lista");
+    if (guardar && ul.classList.contains(m === "lista" ? "tz-vertical" : "tz-rejilla")) return;
+    ul.classList.toggle("tz-rejilla", m === "rejilla"); ul.classList.toggle("tz-vertical", m === "lista");
     $("tz-v-rejilla").setAttribute("aria-pressed", String(m === "rejilla")); $("tz-v-lista").setAttribute("aria-pressed", String(m === "lista"));
-    if (guardar) { try { localStorage.setItem(K_VISTA, m); } catch (e) { /* sin almacenamiento */ } }
+    if (guardar) {
+      try { localStorage.setItem(K_VISTA, m); } catch (e) { /* sin almacenamiento */ }
+      // Transición de escala al cambiar de vista
+      if (!SIN_MOV) Array.prototype.forEach.call(ul.children, function (li, k) {
+        if (li.animate) li.animate([{ transform: "scale(.82)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 380, delay: Math.min(k, 10) * 30, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "backwards" });
+      });
+    }
   }
 
   // ---------- Detalle ----------
-  var orbes = [], orbeTimer = null, abridor = null;
-  function crearOrbes() {
-    var cont = $("tz-orbes"); if (orbes.length) return;
-    for (var i = 0; i < 4; i++) { var o = el("span", "tz-orbe"); o.style.width = o.style.height = (38 + Math.random() * 28) + "vmax"; cont.appendChild(o); orbes.push(o); }
+  var abridor = null, escribiendo = false, temposPanel = [], intervaloTitulo = null;
+  function limpiarPanel() {
+    temposPanel.forEach(clearTimeout); temposPanel = [];
+    if (intervaloTitulo) { clearInterval(intervaloTitulo); intervaloTitulo = null; }
+    escribiendo = false;
   }
-  function moverOrbes() {
-    orbes.forEach(function (o) {
-      o.style.transform = "translate(" + (Math.random() * 100 - 20).toFixed(1) + "vw," + (Math.random() * 100 - 20).toFixed(1) + "vh)";
-    });
+  function maquina(nodo, texto, fin) {
+    var i = 0;
+    (function escribe() {
+      if (i < texto.length) { nodo.textContent += texto.charAt(i++); temposPanel.push(setTimeout(escribe, SIN_MOV ? 0 : 20)); }
+      else if (fin) fin();
+    })();
   }
-  function iniciarOrbes() {
-    crearOrbes();
-    orbes.forEach(function (o) { o.style.left = "-20vmax"; o.style.top = "-20vmax"; });
-    moverOrbes();
-    if (!SIN_MOV) orbeTimer = setInterval(moverOrbes, 7000);
+  function tituloAzar(nodo, texto) {
+    var idx = []; for (var i = 0; i < texto.length; i++) idx.push(i);
+    for (var k = idx.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)); var x = idx[k]; idx[k] = idx[j]; idx[j] = x; }
+    var cs = texto.split("").map(function () { return "*"; }), hechos = 0;
+    nodo.textContent = cs.join("");
+    intervaloTitulo = setInterval(function () {
+      if (hechos < idx.length) { cs[idx[hechos]] = texto.charAt(idx[hechos]); nodo.textContent = cs.join(""); hechos++; }
+      else { clearInterval(intervaloTitulo); intervaloTitulo = null; }
+    }, 700 / texto.length);
   }
-  function pararOrbes() { if (orbeTimer) { clearInterval(orbeTimer); orbeTimer = null; } }
+  function alternarPanel() {
+    var panel = $("tzd-panel");
+    if (panel.classList.contains("activo")) { limpiarPanel(); panel.classList.remove("activo"); return; }
+    if (!detalleActual) return;
+    var it = detalleActual.it, tit = $("tzd-ptitulo"), fe = $("tzd-pfecha"), es = $("tzd-pestado"), de = $("tzd-pdesc"), ft = $("tzd-pfoto");
+    panel.classList.add("activo");
+    tit.textContent = fe.textContent = es.textContent = de.textContent = ""; ft.hidden = true; estadoPrevio = null; escribiendo = true;
+    var b = desglose(detalleActual.fin, ahora());
+    temposPanel.push(setTimeout(function () {
+      tituloAzar(tit, t("Información"));
+      temposPanel.push(setTimeout(function () {
+        maquina(fe, t("Fecha:") + " " + fechaLarga(it.fin), function () {
+          maquina(es, t("Estado:") + " " + (b.listo ? t("Finalizado") : t("En curso")), function () {
+            escribiendo = false; pintarEstado(desglose(detalleActual ? detalleActual.fin : 0, ahora()).listo);
+            maquina(de, it.descripcion || t("Sin descripción."), function () { ft.hidden = !ft.firstChild; });
+          });
+        });
+      }, SIN_MOV ? 0 : 800));
+    }, SIN_MOV ? 0 : 200));
+  }
 
   var pedido = 0;
   function abrirDetalle(id) {
@@ -183,17 +231,17 @@
       }
       if (r.ahora) { var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now(); }
       var it = r.item;
+      limpiarPanel(); $("tzd-panel").classList.remove("activo");
       detalleActual = { it: it, fin: new Date(it.fin).getTime() };
+      construirDigitos(); ultimosDig = {};
       $("tzd-nombre").textContent = it.nombre;
-      var desc = $("tzd-desc"); desc.textContent = it.descripcion || ""; desc.hidden = !it.descripcion;
-      var fotos = $("tzd-fotos"); fotos.replaceChildren();
-      (Array.isArray(it.imagenes) ? it.imagenes : []).filter(imgValida).forEach(function (i, k) {
-        var f = el("div", "tzd-foto"), im = el("img"); ponerImagen(im, i); im.alt = it.nombre + " " + (k + 1); f.appendChild(im); fotos.appendChild(f);
-      });
-      fotos.hidden = !fotos.childNodes.length;
+      var ft = $("tzd-pfoto"); ft.replaceChildren();
+      var im0 = (Array.isArray(it.imagenes) ? it.imagenes : []).filter(imgValida)[0];
+      if (im0) { var im = el("img"); ponerImagen(im, im0); im.alt = it.nombre; ft.appendChild(im); }
+      ft.hidden = true;
       $("tzd-borrar").hidden = !r.puede_borrar;
       panel.hidden = false; document.body.classList.add("tz-abierto");
-      pintarDetalle(ahora()); iniciarOrbes();
+      pintarDetalle(ahora());
       requestAnimationFrame(function () { panel.classList.add("visible"); });
       $("tzd-volver").focus();
     }, function () { /* sin red */ });
@@ -202,7 +250,7 @@
     pedido++;
     var panel = $("tz-detalle");
     if (panel.hidden) return;
-    detalleActual = null; pararOrbes();
+    detalleActual = null; limpiarPanel(); $("tzd-panel").classList.remove("activo");
     panel.classList.remove("visible");
     var fin = function () { if (!panel.classList.contains("visible")) { panel.hidden = true; document.body.classList.remove("tz-abierto"); } };
     if (SIN_MOV) fin(); else setTimeout(fin, 260);
@@ -236,8 +284,8 @@
 
   // ---------- Crear ----------
   function abrirCrear() {
-    var imgs = [];   // { d, x, y }
-    var sel = 0, ocupado = 0;
+    var img = null;   // { d, x, y }
+    var ocupado = 0;
     var f = el("form", "tarjeta-form tz-form"); f.noValidate = true; f.autocomplete = "off";
     function campo(etiqueta, nodo, id) { var l = el("label", "f-label", t(etiqueta)); if (id) l.htmlFor = id; f.append(l, nodo); }
 
@@ -258,82 +306,78 @@
     var cont = el("div", "tarjeta-cont"); f.appendChild(cont);
     var pc = function () { cont.textContent = desc.value.length + " / 500"; }; desc.addEventListener("input", pc); pc();
 
-    // Imágenes con vista previa
-    f.appendChild(el("div", "f-label", t("Imágenes (hasta 4)")));
-    var arch = el("input"); arch.type = "file"; arch.accept = "image/png,image/jpeg,image/webp"; arch.multiple = true; arch.className = "sr-only"; arch.tabIndex = -1; arch.setAttribute("aria-hidden", "true");
-    var add = el("button", "btn secondary tarjeta-adj"); add.type = "button";
-    var previa = el("div", "tz-previa"); previa.tabIndex = 0; previa.hidden = true;
-    previa.setAttribute("aria-label", t("Vista previa: arrastra para encuadrar la imagen"));
-    var pimg = el("img"); pimg.alt = "";
-    var pnom = el("span", "tz-nombre"); var preloj = el("div", "tz-reloj");
-    var prefs = {}; relojHtml(preloj, prefs);
-    ["m", "d", "h", "i", "s"].forEach(function (u) { prefs[u].textContent = "00"; });
-    var pcont = el("div", "tz-cont"); pcont.append(pnom, preloj);
-    var pfondo = el("div", "tz-fondo"); pfondo.appendChild(pimg);
-    var pbarra = el("div", "tz-prog"); pbarra.appendChild(el("span"));
-    var etq = el("span", "tz-previa-etq"); previa.append(pfondo, pcont, pbarra, etq);
-    var ayuda = el("p", "nota tz-previa-ayuda", t("Arrastra la vista previa para encuadrar la imagen. La primera es la portada."));
-    ayuda.hidden = true;
-    var minis = el("div", "tz-minis");
+    // Una sola imagen, con vista previa en cuadrícula y en lista vertical (se arrastra para encuadrar)
+    f.appendChild(el("div", "f-label", t("Imagen (opcional)")));
+    var arch = el("input"); arch.type = "file"; arch.accept = "image/png,image/jpeg,image/webp"; arch.className = "sr-only"; arch.tabIndex = -1; arch.setAttribute("aria-hidden", "true");
+    var add = el("button", "btn secondary"); add.type = "button";
+    var quitar = el("button", "btn secondary", t("Quitar imagen")); quitar.type = "button"; quitar.hidden = true;
+    var accs = el("div", "tz-img-acc"); accs.append(add, quitar);
     var aviso = el("p", "f-error"); aviso.setAttribute("role", "alert");
-
-    function pintaPrevia() {
-      pnom.textContent = nombre.value.trim() || t("Nombre del evento");
-      var i = imgs[sel];
-      previa.hidden = ayuda.hidden = !i;
-      if (i) { ponerImagen(pimg, i); etq.textContent = sel === 0 ? t("Portada") : t("Imagen") + " " + (sel + 1); }
+    var previas = [];
+    function previa(modo, etiqueta) {
+      var caja = el("div", "tz-pv-caja"); caja.appendChild(el("span", "tz-pv-etq", t(etiqueta)));
+      var cuadro = el("div", modo === "lista" ? "tz-vertical tz-pv" : "tz-rejilla tz-pv");
+      var card = el("div", "tz-card tz-previa"); card.tabIndex = 0; card.setAttribute("aria-label", t(etiqueta) + ": " + t("arrastra para encuadrar la imagen"));
+      var fondo = el("div", "tz-fondo"), im = el("img"); fondo.appendChild(im); fondo.hidden = true;
+      var cont = el("div", "tz-cont"), nom = el("span", "tz-nombre"), reloj = el("div", "tz-reloj"), refs = {}, resta = el("span", "tz-resta");
+      relojHtml(reloj, refs); cont.append(nom, reloj, resta);
+      var pr = el("div", "tz-prog"), pb = el("span"); pr.appendChild(pb);
+      card.append(fondo, cont, pr); cuadro.appendChild(card); caja.appendChild(cuadro);
+      var o = { caja: caja, card: card, fondo: fondo, img: im, nom: nom, refs: refs, resta: resta };
+      previas.push(o); return o;
     }
-    function pintaMinis() {
-      add.textContent = t("Añadir imágenes") + " (" + imgs.length + "/4)"; add.disabled = imgs.length >= 4;
-      minis.replaceChildren();
-      imgs.forEach(function (i, k) {
-        var m = el("div", "tz-mini" + (k === sel ? " sel" : ""));
-        var b = el("button", "tz-mini-img"); b.type = "button"; b.setAttribute("aria-label", t("Imagen") + " " + (k + 1)); b.setAttribute("aria-pressed", String(k === sel));
-        var im = el("img"); ponerImagen(im, i); b.appendChild(im);
-        b.addEventListener("click", function () { sel = k; pintaMinis(); pintaPrevia(); });
-        var acc = el("div", "tz-mini-acc");
-        function bt(txt, label, fn, off) { var x = el("button", "tz-mini-b", txt); x.type = "button"; x.setAttribute("aria-label", t(label)); x.disabled = !!off; x.addEventListener("click", fn); return x; }
-        acc.append(
-          bt("‹", "Mover antes", function () { var o = imgs[k]; imgs[k] = imgs[k - 1]; imgs[k - 1] = o; sel = k - 1; pintaMinis(); pintaPrevia(); }, k === 0),
-          bt("×", "Quitar imagen", function () { imgs.splice(k, 1); sel = Math.max(0, Math.min(sel, imgs.length - 1)); pintaMinis(); pintaPrevia(); }),
-          bt("›", "Mover después", function () { var o = imgs[k]; imgs[k] = imgs[k + 1]; imgs[k + 1] = o; sel = k + 1; pintaMinis(); pintaPrevia(); }, k === imgs.length - 1)
-        );
-        m.append(b, acc); minis.appendChild(m);
+    function fechaForm() {
+      if (!fecha.value || !hora.value) return null;
+      var p = fecha.value.split("-").map(Number), q = hora.value.split(":").map(Number), d = new Date(p[0], p[1] - 1, p[2], q[0], q[1], 0);
+      return isNaN(d) ? null : d;
+    }
+    function pintaPrevias() {
+      var d = fechaForm(), b = d && d.getTime() > ahora() ? desglose(d.getTime(), ahora()) : { m: 0, d: 0, h: 0, i: 0, s: 0, listo: true };
+      previas.forEach(function (o) {
+        o.nom.textContent = nombre.value.trim() || t("Nombre del evento");
+        UNID.forEach(function (u) { o.refs[u].textContent = pad(b[u]); });
+        o.resta.textContent = d && !b.listo ? resumen(b) : t("Finaliza en:") + " 0m 0d";
+        o.fondo.hidden = !img; if (img) ponerImagen(o.img, img);
       });
+      add.textContent = t(img ? "Cambiar imagen" : "Añadir imagen"); quitar.hidden = !img;
+      ayuda.hidden = !img;
     }
+    var ayuda = el("p", "nota tz-previa-ayuda", t("Arrastra cualquier vista previa para encuadrar la imagen.")); ayuda.hidden = true;
+    var pCuad = previa("rejilla", "Cuadrícula"), pLista = previa("lista", "Lista vertical");
+    var previasBox = el("div", "tz-previas"); previasBox.append(pCuad.caja, pLista.caja);
     add.addEventListener("click", function () { arch.click(); });
+    quitar.addEventListener("click", function () { img = null; pintaPrevias(); });
     arch.addEventListener("change", function () {
-      var fs = Array.prototype.slice.call(arch.files || [], 0, 4 - imgs.length); arch.value = ""; aviso.textContent = "";
+      var file = arch.files && arch.files[0]; arch.value = ""; aviso.textContent = ""; if (!file) return;
       ocupado++; add.disabled = true;
-      fs.reduce(function (p, file) {
-        return p.then(function () { return window.Tarjeta.prepararImagen(file).then(function (d) { imgs.push({ d: d, x: 50, y: 50 }); }, function () { aviso.textContent = t("Alguna imagen no se pudo usar (usa PNG, JPG o WebP)."); }); });
-      }, Promise.resolve()).then(function () { ocupado--; if (imgs.length && sel >= imgs.length) sel = 0; pintaMinis(); pintaPrevia(); });
+      window.Tarjeta.prepararImagen(file).then(function (d) { img = { d: d, x: 50, y: 50 }; }, function () { aviso.textContent = t("La imagen no se pudo usar (usa PNG, JPG o WebP)."); })
+        .then(function () { ocupado--; add.disabled = false; pintaPrevias(); });
     });
-    nombre.addEventListener("input", pintaPrevia);
-
-    // Arrastrar la vista previa para mover el punto de enfoque de la imagen seleccionada
+    [nombre, fecha, hora].forEach(function (x) { x.addEventListener("input", pintaPrevias); x.addEventListener("change", pintaPrevias); });
     var arr = null;
-    previa.addEventListener("pointerdown", function (e) {
-      var i = imgs[sel]; if (!i) return;
-      arr = { x: e.clientX, y: e.clientY, ix: Number(i.x), iy: Number(i.y) };
-      previa.setPointerCapture(e.pointerId); previa.classList.add("arrastrando"); e.preventDefault();
+    previas.forEach(function (o) {
+      o.card.addEventListener("pointerdown", function (e) {
+        if (!img) return;
+        arr = { x: e.clientX, y: e.clientY, ix: Number(img.x), iy: Number(img.y), w: o.card.getBoundingClientRect() };
+        o.card.setPointerCapture(e.pointerId); o.card.classList.add("arrastrando"); e.preventDefault();
+      });
+      o.card.addEventListener("pointermove", function (e) {
+        if (!arr || !img) return;
+        img.x = Math.round(limitar(arr.ix - (e.clientX - arr.x) / arr.w.width * 100, 0, 100));
+        img.y = Math.round(limitar(arr.iy - (e.clientY - arr.y) / arr.w.height * 100, 0, 100));
+        previas.forEach(function (q) { ponerImagen(q.img, img); });
+      });
+      function soltar() { arr = null; o.card.classList.remove("arrastrando"); }
+      o.card.addEventListener("pointerup", soltar); o.card.addEventListener("pointercancel", soltar);
+      o.card.addEventListener("keydown", function (e) {
+        var d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
+        if (!img || !d) return;
+        e.preventDefault(); img.x = limitar(Number(img.x) + d[0], 0, 100); img.y = limitar(Number(img.y) + d[1], 0, 100);
+        previas.forEach(function (q) { ponerImagen(q.img, img); });
+      });
     });
-    previa.addEventListener("pointermove", function (e) {
-      if (!arr || !imgs[sel]) return;
-      var r = previa.getBoundingClientRect();
-      imgs[sel].x = Math.round(limitar(arr.ix - (e.clientX - arr.x) / r.width * 100, 0, 100));
-      imgs[sel].y = Math.round(limitar(arr.iy - (e.clientY - arr.y) / r.height * 100, 0, 100));
-      ponerImagen(pimg, imgs[sel]);
-    });
-    function soltar() { if (!arr) return; arr = null; previa.classList.remove("arrastrando"); pintaMinis(); }
-    previa.addEventListener("pointerup", soltar); previa.addEventListener("pointercancel", soltar);
-    previa.addEventListener("keydown", function (e) {
-      var i = imgs[sel], d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
-      if (!i || !d) return;
-      e.preventDefault(); i.x = limitar(Number(i.x) + d[0], 0, 100); i.y = limitar(Number(i.y) + d[1], 0, 100); ponerImagen(pimg, i);
-    });
-    pintaMinis();
-    f.append(add, arch, previa, ayuda, minis, aviso);
+    pintaPrevias();
+    f.append(accs, arch, aviso, ayuda, previasBox);
 
     var error = el("p", "f-error"); error.setAttribute("role", "alert");
     var ok = el("button", "btn", t("Crear")); ok.type = "submit";
@@ -354,7 +398,7 @@
       if (isNaN(fin) || fin.getTime() <= ahora()) { error.textContent = A.textoError("fecha_pasada"); fecha.focus(); return; }
       if (ocupado) { error.textContent = t("Espera a que terminen de cargar las imágenes."); return; }
       ok.disabled = true;
-      A.crearTemporizador(nom, fin.toISOString(), desc.value.trim(), imgs.map(function (i) { return { d: i.d, x: i.x, y: i.y }; })).then(function (r) {
+      A.crearTemporizador(nom, fin.toISOString(), desc.value.trim(), img ? [{ d: img.d, x: img.x, y: img.y }] : []).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
         tj.cerrar(); huella = ""; cargar(true);
@@ -371,6 +415,7 @@
     $("tz-nuevo").addEventListener("click", abrirCrear);
     $("tzd-volver").addEventListener("click", function () { location.hash = "#temporizadores"; });
     $("tzd-borrar").addEventListener("click", confirmarBorrado);
+    $("tzd-info").addEventListener("click", alternarPanel);
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && detalleActual && !document.querySelector(".tarjeta-fondo")) location.hash = "#temporizadores";
     });

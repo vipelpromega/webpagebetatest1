@@ -518,7 +518,7 @@
     fecha_pasada: "La fecha y la hora deben ser futuras.",
     fecha_lejana: "La fecha no puede pasar de 10 años.",
     imagen_formato: "Alguna imagen no es válida o es demasiado grande.",
-    muchas_imagenes: "Puedes añadir hasta 4 imágenes."
+    muchas_imagenes: "Solo puedes añadir una imagen."
   };
   function textoError(c) { return tr_(ERRORES[c] || mensaje({ error: c })); }
   function conSesion(nombre, args) {

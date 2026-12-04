@@ -393,7 +393,14 @@
     "Escribe el nombre del evento.": "Enter the event name.", "El nombre es demasiado largo (máx. 60 caracteres).": "The name is too long (max. 60 characters).",
     "La descripción es demasiado larga (máx. 500 caracteres).": "The description is too long (max. 500 characters).", "La fecha y la hora deben ser futuras.": "The date and time must be in the future.",
     "La fecha no puede pasar de 10 años.": "The date can't be more than 10 years away.", "Alguna imagen no es válida o es demasiado grande.": "An image is invalid or too large.",
-    "Puedes añadir hasta 4 imágenes.": "You can add up to 4 images.", "Se alcanzó el máximo de temporizadores. Borra alguno antes de crear otro.": "The timer limit was reached. Delete one before creating another."
+    "Solo puedes añadir una imagen.": "You can only add one image.", "Se alcanzó el máximo de temporizadores. Borra alguno antes de crear otro.": "The timer limit was reached. Delete one before creating another."
+  });
+
+  Object.assign(EN, {
+    "Información": "Information", "Fecha:": "Date:", "Estado:": "Status:", "En curso": "In progress", "Finalizado": "Ended", "Sin descripción.": "No description.",
+    "Imagen (opcional)": "Image (optional)", "Añadir imagen": "Add image", "Cambiar imagen": "Change image", "Quitar imagen": "Remove image",
+    "arrastra para encuadrar la imagen": "drag to frame the image", "Arrastra cualquier vista previa para encuadrar la imagen.": "Drag any preview to frame the image.",
+    "La imagen no se pudo usar (usa PNG, JPG o WebP).": "The image couldn't be used (use PNG, JPG or WebP)."
   });
 
   function traducirTodo() {
