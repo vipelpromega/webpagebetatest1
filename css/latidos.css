@@ -1,0 +1,4 @@
+/* Fondo de «Evento importante»: partículas y latidos (js/latidos.js) */
+.latidos { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1s ease; }
+/* Con un temporizador a pantalla completa abierto, el lienzo queda justo debajo del reloj */
+body.tz-abierto .latidos { z-index: 1000; }

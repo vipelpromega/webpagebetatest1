@@ -601,6 +601,7 @@
   function crearTemporizador(nombre, fin, descripcion, imagenes) { return conSesion("crear_temporizador", { p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
   function editarTemporizador(id, nombre, fin, descripcion, imagenes) { return conSesion("editar_temporizador", { p_id: id, p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
   function marcarTemporizadorImportante(id, valor) { return conSesion("marcar_temporizador_importante", { p_id: id, p_valor: !!valor }); }
+  function temporizadoresImportantes() { return conSesion("temporizadores_importantes", {}); }
   function borrarTemporizador(id) { return conSesion("borrar_temporizador", { p_id: id }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
@@ -623,6 +624,13 @@
   function cargarMensajes() {
     if (!document.querySelector('link[href$="css/mensajes.css"]')) {
       var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/mensajes.css"; document.head.appendChild(l);
+    }
+    // Fondo de «Evento importante» (partículas y latidos): en todas las páginas
+    if (!document.querySelector('link[href$="css/latidos.css"]')) {
+      var l2 = document.createElement("link"); l2.rel = "stylesheet"; l2.href = "css/latidos.css"; document.head.appendChild(l2);
+    }
+    if (!document.querySelector('script[src$="js/latidos.js"]')) {
+      var s2 = document.createElement("script"); s2.src = "js/latidos.js"; document.body.appendChild(s2);
     }
     if (!document.querySelector('script[src$="js/mensajes.js"]')) {
       var s = document.createElement("script"); s.src = "js/mensajes.js"; document.head.appendChild(s);
@@ -828,7 +836,7 @@
     retirarEncuesta: retirarEncuesta,
     encuestaSinVotar: encuestaSinVotar,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
-    crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, borrarTemporizador: borrarTemporizador,
+    crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes, borrarTemporizador: borrarTemporizador,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

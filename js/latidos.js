@@ -1,11 +1,12 @@
-// Fondo de «Evento importante»: partículas (círculos y estrellas) que suben, con un latido cada 0.5 s
+// Fondo de «Evento importante»: partículas (círculos y estrellas) que suben, con un latido cada 0.7 s
 // (la velocidad se dispara y vuelve a bajar) y un pequeño destello del fondo en cada latido.
 // Uso: Latidos.poner(intensidad)  // 0 = apagado, 0..1 = más cerca del final → más fuerte
 (function () {
   "use strict";
+  if (window.Latidos) return;
   var SIN_MOV = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var cv = null, cx = null, parts = [], intensidad = 0, objetivo = 0, raf = 0, ult = 0, color = [96, 205, 255], w = 0, h = 0, dpr = 1;
-  var PERIODO = 500; // ms entre latidos
+  var PERIODO = 700; // ms entre latidos
 
   function crear() {
     if (cv || SIN_MOV) return;
@@ -19,7 +20,7 @@
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   }
   function nueva(inicio) {
-    return { x: Math.random() * w, y: inicio ? Math.random() * h : h + 10, r: 1.2 + Math.random() * 3, v: 18 + Math.random() * 42,
+    return { x: Math.random() * w, y: inicio ? Math.random() * h : h + 10, r: .9 + Math.random() * 2.2, v: 18 + Math.random() * 42,
              a: .25 + Math.random() * .55, f: Math.random() * 6.28, estrella: Math.random() < .35 };
   }
   function leerColor() {
@@ -59,5 +60,28 @@
     objetivo = Math.max(0, Math.min(1, x || 0));
     if (objetivo > 0) { crear(); leerColor(); if (!raf) { ult = performance.now(); raf = requestAnimationFrame(cuadro); } }
   }
-  window.Latidos = { poner: poner, activo: function () { return objetivo > 0; } };
+
+  // ---- Quién lo enciende: cualquier página, para cuentas con sesión ----
+  var DOS_DIAS = 2 * 864e5, fines = [], desfase = 0;
+  function evaluar() {
+    var ya = Date.now() + desfase, k = 0;
+    fines.forEach(function (f) { var r = f - ya; if (r > 0 && r < DOS_DIAS) k = Math.max(k, 1 - r / DOS_DIAS); });
+    poner(k > 0 ? .45 + .55 * k : 0);
+  }
+  function recargar() {
+    var A = window.Auth; if (!A || A.estado() !== "usuario" || !A.temporizadoresImportantes) return;
+    A.temporizadoresImportantes().then(function (r) {
+      if (!r || !r.ok) return;
+      var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now();
+      fines = (r.items || []).map(function (i) { return new Date(i.fin).getTime(); }).filter(function (n) { return !isNaN(n); });
+      evaluar();
+    });
+  }
+  function iniciar() {
+    if (SIN_MOV || !window.Auth || window.Auth.estado() !== "usuario") return;
+    recargar(); setInterval(evaluar, 1000); setInterval(function () { if (!document.hidden) recargar(); }, 60000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) recargar(); });
+  }
+  window.Latidos = { poner: poner, recargar: recargar, activo: function () { return objetivo > 0; } };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

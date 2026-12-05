@@ -85,7 +85,7 @@
 body.tz-abierto { overflow: hidden; }
 .tz-detalle {
   position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: center; overflow: hidden; color: #fff;
-  background-color: #07070D; font-family: 'Inter', sans-serif;
+  background-color: transparent; font-family: 'Inter', sans-serif;
   opacity: 0; transform: scale(1.02); transition: opacity .25s ease, transform .3s var(--ease-out, ease);
 }
 .tz-detalle[hidden] { display: none; }
@@ -194,6 +194,6 @@ body.eventos-ancho { --content-w: 1600px; }
 .tz-menu-ok { margin-left: auto; padding-left: 14px; font-size: 13px; color: var(--accent); }
 .tz-menu-op { white-space: nowrap; }
 
-/* ---------- Fondo de «Evento importante» ---------- */
-.latidos { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1s ease; }
-body.eventos-ancho .page { position: relative; z-index: 1; }
+/* Detrás del detalle: fondo oscuro que deja pasar el efecto de «Evento importante» (el lienzo va encima, a 1000) */
+body.tz-abierto::after { content: ""; position: fixed; inset: 0; z-index: 999; background: #07070D; animation: tz-fondo-entra .25s ease both; pointer-events: none; }
+@keyframes tz-fondo-entra { from { opacity: 0; } to { opacity: 1; } }

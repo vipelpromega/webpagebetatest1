@@ -3268,6 +3268,20 @@ end $$;
 revoke all on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) from public, anon, authenticated;
 grant execute on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) to anon, authenticated;
 
+-- Solo los «Evento importante» que terminan en menos de 2 días (ligero: lo consulta cada página para el efecto de fondo)
+create or replace function public.temporizadores_importantes(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'ahora', now(), 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', t.id, 'fin', t.fin) order by t.fin)
+      from public.temporizadores t where t.importante and t.fin > now() and t.fin < now() + interval '2 days'), '[]'::jsonb));
+end $$;
+revoke all on function public.temporizadores_importantes(text) from public, anon, authenticated;
+grant execute on function public.temporizadores_importantes(text) to anon, authenticated;
+
 drop function if exists public.marcar_temporizador_importante(text, uuid, boolean);
 create or replace function public.marcar_temporizador_importante(p_token text, p_id uuid, p_valor boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$

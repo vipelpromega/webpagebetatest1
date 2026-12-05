@@ -133,20 +133,8 @@
     if ($("tzd-panel").classList.contains("activo") && !escribiendo) pintarEstado(b.listo);
   }
 
-  // «Evento importante»: a menos de 2 días del final se activan las partículas y los latidos del fondo
-  var DOS_DIAS = 2 * 864e5;
-  function latidosFondo(ya) {
-    if (!window.Latidos) return;
-    var k = 0;
-    tarjetas.forEach(function (c) {
-      var resta = c.fin - ya;
-      if (c.it.importante && resta > 0 && resta < DOS_DIAS) k = Math.max(k, 1 - resta / DOS_DIAS);
-    });
-    window.Latidos.poner(k > 0 ? .45 + .55 * k : 0);
-  }
   function tic() {
     var ya = ahora();
-    latidosFondo(ya);
     for (var i = 0; i < tarjetas.length; i++) pintarTarjeta(tarjetas[i], ya);
     pintarDetalle(ya);
   }
@@ -170,7 +158,7 @@
       puedeCrear = !!r.puede_crear; $("tz-nuevo").hidden = !puedeCrear;
       var items = (r.items || []).filter(function (x) { return x && RE_ID.test(x.id); });
       var h = JSON.stringify(items.map(function (x) { return [x.id, x.nombre, x.fin, !!x.importante, x.portada ? x.portada.d.length : 0]; }));
-      if (h !== huella) { huella = h; pintarLista(items); }
+      if (h !== huella) { huella = h; pintarLista(items); if (window.Latidos) window.Latidos.recargar(); }
     }, function () { cargando = false; });
   }
 
