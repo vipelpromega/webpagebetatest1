@@ -230,6 +230,11 @@ body.tz-abierto::after { content: ""; position: fixed; inset: 0; z-index: 999; b
 .me-item-s { font-size: 12px; color: var(--muted); }
 .me-borrar { width: 32px; height: 32px; }
 .me-borrar.seguro { color: #c42b1c; border-color: #c42b1c; }
+.me-orden { margin-bottom: 4px; }
+.me-orden.me-inactivo { opacity: .5; }
+.me-bucle { width: 32px; height: 32px; }
+.me-bucle.activo { color: var(--accent); border-color: var(--accent); }
+.me-lateral [hidden] { display: none; }
 .me-vacia[hidden] { display: none; }
 .me-tarjeta-grab { width: min(100%, 460px); }
 .me-sel { width: 100%; box-sizing: border-box; }

@@ -3,7 +3,7 @@
   "use strict";
   var A = window.Auth;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
-  var MAX_BYTES = 4 * 1024 * 1024;
+  var MAX_BYTES = 6 * 1024 * 1024;
   var TIPOS = /^audio\/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm)$/;
   function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
   function icono(d) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.appendChild(p); return s; }
@@ -16,7 +16,7 @@
   function abrir() {
     A.musicaObtener().then(function (r) {
       if (!r || !r.ok || !r.puede_editar) { error(r && r.ok ? { error: "no_autorizado" } : r); return; }
-      construir({ activa: !!r.activa, ritmo: r.ritmo === "personalizado" ? "personalizado" : "normal", pistas: r.pistas || [] });
+      construir({ activa: !!r.activa, orden: r.orden === "aleatorio" ? "aleatorio" : "secuencial", bucle: r.bucle || null, ritmo: r.ritmo === "personalizado" ? "personalizado" : "normal", pistas: r.pistas || [] });
     });
   }
 
@@ -37,7 +37,7 @@
     var archivo = el("input"); archivo.type = "file"; archivo.accept = "audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/x-wav,audio/webm,.mp3,.m4a,.ogg,.wav"; archivo.className = "sr-only"; archivo.tabIndex = -1; archivo.setAttribute("aria-hidden", "true");
     var añadir = el("button", "btn secondary me-btn"); añadir.type = "button"; añadir.append(icono(D_MAS), el("span", "", t("Añadir música")));
     f2.append(añadir, archivo); cont.appendChild(f2);
-    cont.appendChild(el("p", "nota me-nota", t("MP3, M4A, OGG o WAV, de hasta 4 MB. Se añade a la lista de la derecha.")));
+    cont.appendChild(el("p", "nota me-nota", t("MP3, M4A, OGG o WAV, de hasta 6 MB. Se añade a la lista de la derecha.")));
     var err = el("p", "f-error"); err.setAttribute("role", "alert"); cont.appendChild(err);
 
     // 3) Ritmo
@@ -73,24 +73,41 @@
 
     // Lista al costado de la tarjeta
     var lista = el("ul", "me-lista"), vacia = el("p", "nota me-vacia", t("Todavía no hay música."));
-    var cuerpo = el("div", "me-lateral"); cuerpo.append(lista, vacia);
+    var cuerpo = el("div", "me-lateral");
+    // Orden de reproducción: en orden o aleatorio (una pista en bucle manda sobre ambos)
+    var ord = el("div", "me-seg me-orden"); ord.setAttribute("role", "group"); ord.setAttribute("aria-label", t("Orden"));
+    var oS = el("button", "", t("En orden")), oA = el("button", "", t("Aleatorio")); oS.type = oA.type = "button"; ord.append(oS, oA);
+    var notaOrd = el("p", "nota me-nota");
+    function guardarRepro() { A.musicaReproduccion(st.orden, st.bucle).then(function (r) { if (!r || !r.ok) error(r); else refrescarFondo(); }); }
+    function pintarOrden() {
+      oS.setAttribute("aria-pressed", String(st.orden === "secuencial")); oA.setAttribute("aria-pressed", String(st.orden === "aleatorio"));
+      ord.classList.toggle("me-inactivo", !!st.bucle);
+      notaOrd.textContent = st.bucle ? t("Una música está en bucle: solo suena esa. Quita el bucle para usar el orden.") : (st.orden === "aleatorio" ? t("Las músicas suenan en orden aleatorio.") : t("Las músicas suenan una tras otra, en el orden de la lista."));
+    }
+    oS.addEventListener("click", function () { if (st.orden !== "secuencial") { st.orden = "secuencial"; pintarOrden(); guardarRepro(); } });
+    oA.addEventListener("click", function () { if (st.orden !== "aleatorio") { st.orden = "aleatorio"; pintarOrden(); guardarRepro(); } });
+    cuerpo.append(ord, notaOrd, lista, vacia);
     function pintarLista() {
-      lista.replaceChildren(); vacia.hidden = st.pistas.length > 0;
+      lista.replaceChildren(); vacia.hidden = st.pistas.length > 0; ord.hidden = notaOrd.hidden = st.pistas.length === 0; pintarOrden();
       st.pistas.forEach(function (p) {
         var li = el("li", "me-item");
         li.appendChild(icono("M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"));
         var tx = el("div", "me-item-tx"); tx.append(el("span", "me-item-n", p.nombre), el("span", "me-item-s", p.marcas && p.marcas.length ? p.marcas.length + " " + t("líneas de ritmo") : t("sin ritmo grabado")));
         var b = el("button", "panel-icono me-borrar"); b.type = "button"; b.setAttribute("aria-label", t("Quitar de la lista")); b.title = t("Quitar de la lista"); b.appendChild(icono(D_BASURA));
+        var rb = el("button", "panel-icono me-bucle"); rb.type = "button"; rb.appendChild(icono("M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"));
+        var enBucle = st.bucle === p.id; rb.setAttribute("aria-pressed", String(enBucle)); rb.classList.toggle("activo", enBucle);
+        var tb = t(enBucle ? "Quitar el bucle" : "Poner solo esta en bucle"); rb.title = tb; rb.setAttribute("aria-label", tb);
+        rb.addEventListener("click", function () { st.bucle = st.bucle === p.id ? null : p.id; pintarLista(); guardarRepro(); });
         var seguro = false;
         b.addEventListener("click", function () {
           if (!seguro) { seguro = true; b.classList.add("seguro"); b.title = t("Pulsa otra vez para borrar"); setTimeout(function () { seguro = false; b.classList.remove("seguro"); }, 3000); return; }
           b.disabled = true;
           A.musicaBorrar(p.id).then(function (r) {
             if (!r || !r.ok) { b.disabled = false; error(r); return; }
-            st.pistas = st.pistas.filter(function (x) { return x.id !== p.id; }); pintarLista(); refrescarFondo();
+            st.pistas = st.pistas.filter(function (x) { return x.id !== p.id; }); if (st.bucle === p.id) st.bucle = null; pintarLista(); refrescarFondo();
           });
         });
-        li.append(tx, b); lista.appendChild(li);
+        li.append(tx, rb, b); lista.appendChild(li);
       });
     }
     pintarLista();

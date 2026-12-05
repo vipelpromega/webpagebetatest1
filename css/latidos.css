@@ -4,9 +4,17 @@
 body.tz-abierto .latidos { z-index: 1000; }
 
 /* Botón para silenciar la música de espera */
-.espera-mudo { position: fixed; right: 16px; bottom: 16px; z-index: 1100; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; color: var(--text, #fff); background: var(--flyout, rgba(32, 32, 36, .85)); border: 1px solid var(--border, rgba(255, 255, 255, .15)); border-radius: 50%; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); cursor: pointer; animation: espera-entra .4s ease both; transition: transform .15s; }
-.espera-mudo:hover { transform: scale(1.06); }
-.espera-mudo:focus-visible { outline: 2px solid var(--accent, #60cdff); outline-offset: 2px; }
-.espera-mudo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes espera-entra { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .espera-mudo { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .espera-panel { animation: none; } }
+
+.espera-panel { position: fixed; right: 16px; bottom: 16px; z-index: 1100; width: 252px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; color: var(--text, #fff); background: var(--flyout, rgba(32, 32, 36, .88)); border: 1px solid var(--border, rgba(255, 255, 255, .15)); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .32); animation: espera-entra .4s ease both; }
+.espera-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--subtle, rgba(255, 255, 255, .08)); }
+.espera-ico svg, .espera-mudo svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.espera-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.espera-nombre { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.espera-barra { height: 3px; border-radius: 2px; background: var(--subtle-hover, rgba(255, 255, 255, .16)); overflow: hidden; }
+.espera-barra span { display: block; height: 100%; width: 0; background: var(--accent, #60cdff); border-radius: 2px; }
+.espera-tiempo { font-size: 11px; color: var(--muted, rgba(255, 255, 255, .65)); font-variant-numeric: tabular-nums; }
+.espera-mudo { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; color: inherit; background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.espera-mudo:hover { background: var(--subtle-hover, rgba(255, 255, 255, .12)); }
+.espera-mudo:focus-visible { outline: 2px solid var(--accent, #60cdff); outline-offset: 1px; }

@@ -4,12 +4,13 @@
   "use strict";
   if (window.MusicaEspera) return;
   var K_MUDO = "espera-mudo", K_POS = "espera-pos", VOLUMEN = .8;
-  var cfg = null, activo = false, audio = null, pistaId = null, boton = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
+  var cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
-  function ssGet() { try { return JSON.parse(sessionStorage.getItem(K_POS) || "null"); } catch (e) { return null; } }
-  function ssSet(v) { try { sessionStorage.setItem(K_POS, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
+  // La posición se guarda en el navegador para que la música siga donde iba al cambiar de página (o de pestaña)
+  function ssGet() { try { return JSON.parse(localStorage.getItem(K_POS) || "null"); } catch (e) { return null; } }
+  function ssSet(v) { try { v.ts = Date.now(); localStorage.setItem(K_POS, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
 
   function pista() { return cfg && cfg.pistas ? cfg.pistas.filter(function (p) { return p.id === pistaId; })[0] : null; }
 
@@ -19,12 +20,19 @@
     if (debe && !activo) arrancar();
     else if (!debe && activo) detener();
     else if (debe && activo && audio && !pista()) siguiente();      // la pista que sonaba ya no está en la lista
+    else if (debe && activo && audio) {
+      var b = enBucle();
+      if (b && b !== pistaId) cargar(b, 0); else audio.loop = unaSola();
+    }
   }
 
   function arrancar() {
     activo = true;
     var g = ssGet(), p = g && cfg.pistas.filter(function (x) { return x.id === g.id; })[0];
-    cargar(p ? p.id : cfg.pistas[0].id, p ? Number(g.t) || 0 : 0);
+    if (p && cfg.bucle && cfg.bucle !== p.id && cfg.pistas.some(function (x) { return x.id === cfg.bucle; })) p = null;
+    // si venimos de otra página hace un instante, se descuenta lo que tardó en cargar
+    var t0 = p ? (Number(g.t) || 0) + (Date.now() - (Number(g.ts) || Date.now()) < 20000 ? (Date.now() - Number(g.ts)) / 1000 : 0) : 0;
+    cargar(p ? p.id : primera(), t0);
   }
 
   function cargar(id, t0) {
@@ -33,11 +41,11 @@
     window.Auth.musicaAudio(id).then(function (r) {
       if (n !== seq || !activo) return;
       if (!r || !r.ok || typeof r.audio !== "string") { return; }
-      var a = new Audio(r.audio); a.preload = "auto"; a.volume = 0; a.muted = lsGet(K_MUDO) === "1"; a.loop = cfg.pistas.length === 1;
+      var a = new Audio(r.audio); a.preload = "auto"; a.volume = 0; a.muted = lsGet(K_MUDO) === "1"; a.loop = unaSola();
       a.addEventListener("ended", siguiente);
       a.addEventListener("error", function () { if (n === seq && activo) setTimeout(siguiente, 1500); });
       a.addEventListener("loadedmetadata", function () { if (t0 > 0 && t0 < a.duration - 1) a.currentTime = t0; });
-      audio = a; previo = t0 || 0; reproducir(); crearBoton(); bucle();
+      audio = a; previo = t0 || 0; reproducir(); crearPanel(); bucle();
     });
   }
 
@@ -65,8 +73,20 @@
     }, 50);
   }
 
+  // Una sola pista en bucle: la elegida en la lista, o la única que haya
+  function enBucle() { return cfg && cfg.bucle && cfg.pistas.some(function (p) { return p.id === cfg.bucle; }) ? cfg.bucle : null; }
+  function unaSola() { return !!enBucle() || cfg.pistas.length === 1; }
+  function primera() {
+    var b = enBucle(); if (b) return b;
+    return cfg.orden === "aleatorio" ? cfg.pistas[Math.floor(Math.random() * cfg.pistas.length)].id : cfg.pistas[0].id;
+  }
   function siguiente() {
     if (!activo || !cfg || !cfg.pistas.length) return;
+    var b = enBucle(); if (b) { if (b !== pistaId) cargar(b, 0); return; }
+    if (cfg.orden === "aleatorio" && cfg.pistas.length > 1) {
+      var otras = cfg.pistas.filter(function (p) { return p.id !== pistaId; });
+      cargar(otras[Math.floor(Math.random() * otras.length)].id, 0); return;
+    }
     var i = -1; cfg.pistas.forEach(function (p, k) { if (p.id === pistaId) i = k; });
     cargar(cfg.pistas[(i + 1) % cfg.pistas.length].id, 0);
   }
@@ -85,7 +105,8 @@
         for (var i = 0; i < p.marcas.length; i++) if (p.marcas[i] > previo && p.marcas[i] <= cur) { L.latir(); break; }
       }
       previo = cur;
-      var ahora = Date.now(); if (ahora - guardado > 2000) { guardado = ahora; ssSet({ id: pistaId, t: cur }); }
+      var ahora = Date.now(); if (ahora - guardado > 1000) { guardado = ahora; ssSet({ id: pistaId, t: cur }); }
+      pintarPanel();
     })();
   }
 
@@ -99,25 +120,44 @@
       var f = setInterval(function () { a.volume = Math.max(0, a.volume - .08); if (a.volume <= 0) { clearInterval(f); a.pause(); } }, 50);
     }
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    if (boton) { boton.remove(); boton = null; }
+    if (panel) { panel.remove(); panel = null; }
   }
 
-  // Botón para silenciar (queda guardado)
+  // Panel de música (abajo a la derecha): nombre, tiempo, duración y silenciar (queda guardado)
   var ICO_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l4.5 3.5v-11L7.5 10z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
   var ICO_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l4.5 3.5v-11L7.5 10z"/><path d="M16 9.5l4.5 5M20.5 9.5l-4.5 5"/></svg>';
-  function crearBoton() {
-    if (boton) return;
-    boton = document.createElement("button"); boton.type = "button"; boton.className = "espera-mudo";
+  var ICO_NOTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg>';
+  var pNombre = null, pBarra = null, pTiempo = null, pMudo = null, ultTxt = "";
+  function fmt(x) { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ":" + (x % 60 < 10 ? "0" : "") + (x % 60); }
+  function crearPanel() {
+    if (panel) return;
+    panel = document.createElement("div"); panel.className = "espera-panel"; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", t("Música de espera"));
+    var ic = document.createElement("span"); ic.className = "espera-ico"; ic.innerHTML = ICO_NOTA;
+    var tx = document.createElement("div"); tx.className = "espera-tx";
+    pNombre = document.createElement("span"); pNombre.className = "espera-nombre";
+    pTiempo = document.createElement("span"); pTiempo.className = "espera-tiempo"; pTiempo.textContent = "0:00 / 0:00";
+    var bar = document.createElement("div"); bar.className = "espera-barra"; pBarra = document.createElement("span"); bar.appendChild(pBarra);
+    tx.append(pNombre, bar, pTiempo);
+    pMudo = document.createElement("button"); pMudo.type = "button"; pMudo.className = "espera-mudo";
     function pinta() {
       var mudo = lsGet(K_MUDO) === "1";
-      boton.innerHTML = mudo ? ICO_OFF : ICO_ON; boton.setAttribute("aria-pressed", String(mudo));
-      var txt = t(mudo ? "Activar música de espera" : "Silenciar música de espera"); boton.setAttribute("aria-label", txt); boton.title = txt;
+      pMudo.innerHTML = mudo ? ICO_OFF : ICO_ON; pMudo.setAttribute("aria-pressed", String(mudo));
+      var txt = t(mudo ? "Activar música de espera" : "Silenciar música de espera"); pMudo.setAttribute("aria-label", txt); pMudo.title = txt;
     }
-    boton.addEventListener("click", function () {
+    pMudo.addEventListener("click", function () {
       var mudo = lsGet(K_MUDO) !== "1"; lsSet(K_MUDO, mudo ? "1" : "0"); if (audio) audio.muted = mudo; pinta();
     });
-    pinta(); document.body.appendChild(boton);
+    pinta(); panel.append(ic, tx, pMudo); document.body.appendChild(panel);
   }
+  function pintarPanel() {
+    if (!panel || !audio) return;
+    var p = pista(), n = p ? p.nombre : ""; if (pNombre.textContent !== n) pNombre.textContent = n;
+    var d = isFinite(audio.duration) ? audio.duration : 0, c = audio.currentTime || 0;
+    var txt = fmt(c) + " / " + fmt(d); if (txt !== ultTxt) { ultTxt = txt; pTiempo.textContent = txt; }
+    pBarra.style.width = (d ? Math.min(100, c / d * 100) : 0) + "%";
+  }
+  // Al salir de la página se guarda el punto exacto para seguir en la siguiente
+  window.addEventListener("pagehide", function () { if (audio && pistaId) ssSet({ id: pistaId, t: audio.currentTime }); });
 
   window.MusicaEspera = { estado: estado, activa: function () { return activo; }, tiempo: function () { return audio ? audio.currentTime : -1; } };
 })();

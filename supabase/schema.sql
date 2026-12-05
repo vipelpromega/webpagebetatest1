@@ -3281,13 +3281,18 @@ insert into public.musica_config (id) values (true) on conflict do nothing;
 create table if not exists public.musica_espera (
   id     uuid primary key default gen_random_uuid(),
   nombre text not null check (char_length(nombre) between 1 and 60),
-  audio  text not null check (char_length(audio) <= 6000000),
+  audio  text not null check (char_length(audio) <= 8000000),
   marcas jsonb not null default '[]'::jsonb,   -- segundos de la pista en que cae un latido (modo «personalizado»)
   creado timestamptz not null default now()
 );
 -- subir el límite si la tabla ya existía con el anterior (3 000 000)
 alter table public.musica_espera drop constraint if exists musica_espera_audio_check;
-alter table public.musica_espera add constraint musica_espera_audio_check check (char_length(audio) <= 6000000);
+alter table public.musica_espera add constraint musica_espera_audio_check check (char_length(audio) <= 8000000);
+-- reproducción: orden de la lista y, si se elige, una sola pista en bucle
+alter table public.musica_config add column if not exists orden text not null default 'secuencial';
+alter table public.musica_config drop constraint if exists musica_config_orden_check;
+alter table public.musica_config add constraint musica_config_orden_check check (orden in ('secuencial', 'aleatorio'));
+alter table public.musica_config add column if not exists bucle uuid references public.musica_espera(id) on delete set null;
 alter table public.musica_config enable row level security;
 alter table public.musica_espera enable row level security;
 revoke all on table public.musica_config, public.musica_espera from public, anon, authenticated;
@@ -3295,7 +3300,7 @@ revoke all on table public.musica_config, public.musica_espera from public, anon
 -- Configuración y lista (sin el audio) tal como la necesita el cliente
 create or replace function privado.musica_resumen()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('activa', c.activa, 'ritmo', c.ritmo, 'pistas', coalesce((
+  select jsonb_build_object('activa', c.activa, 'ritmo', c.ritmo, 'orden', c.orden, 'bucle', c.bucle, 'pistas', coalesce((
     select jsonb_agg(jsonb_build_object('id', m.id, 'nombre', m.nombre, 'marcas', m.marcas) order by m.creado) from public.musica_espera m), '[]'::jsonb))
   from public.musica_config c where c.id
 $$;
@@ -3322,6 +3327,19 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+create or replace function public.musica_guardar_reproduccion(p_token text, p_orden text, p_bucle uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if p_orden is null or p_orden not in ('secuencial', 'aleatorio') then return jsonb_build_object('ok', false, 'error', 'ritmo'); end if;
+  if p_bucle is not null and not exists (select 1 from public.musica_espera where id = p_bucle) then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  update public.musica_config set orden = p_orden, bucle = p_bucle where id;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.musica_agregar(p_token text, p_nombre text, p_audio text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; nom text; n uuid;
@@ -3332,7 +3350,7 @@ begin
   nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
   if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
   if char_length(nom) > 60 then nom := left(nom, 60); end if;
-  if p_audio is null or char_length(p_audio) > 6000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
+  if p_audio is null or char_length(p_audio) > 8000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
   if left(p_audio, 80) !~ '^data:audio/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm);base64,'
      or substr(p_audio, position(',' in p_audio) + 1) ~ '[^A-Za-z0-9+/=]' then
     return jsonb_build_object('ok', false, 'error', 'audio_formato');
@@ -3387,9 +3405,9 @@ begin
 end $$;
 
 revoke all on function public.musica_obtener(text), public.musica_guardar_config(text, boolean, text), public.musica_agregar(text, text, text),
-  public.musica_borrar(text, uuid), public.musica_audio(text, uuid), public.musica_guardar_marcas(text, uuid, jsonb) from public, anon, authenticated;
+  public.musica_borrar(text, uuid), public.musica_audio(text, uuid), public.musica_guardar_marcas(text, uuid, jsonb), public.musica_guardar_reproduccion(text, text, uuid) from public, anon, authenticated;
 grant execute on function public.musica_obtener(text), public.musica_guardar_config(text, boolean, text), public.musica_agregar(text, text, text),
-  public.musica_borrar(text, uuid), public.musica_audio(text, uuid), public.musica_guardar_marcas(text, uuid, jsonb) to anon, authenticated;
+  public.musica_borrar(text, uuid), public.musica_audio(text, uuid), public.musica_guardar_marcas(text, uuid, jsonb), public.musica_guardar_reproduccion(text, text, uuid) to anon, authenticated;
 
 -- Solo los «Evento importante» que terminan en menos de 2 días (ligero: lo consulta cada página para el efecto de fondo)
 create or replace function public.temporizadores_importantes(p_token text)

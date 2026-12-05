@@ -511,7 +511,7 @@
     ya_pendiente: "Ya tienes una solicitud pendiente.",
     usuario: "Escribe un nombre de usuario válido.",
     limite: "Llegaste al límite de usuarios bloqueados.",
-    audio_grande: "La música pesa demasiado (máx. 4 MB).",
+    audio_grande: "La música pesa demasiado (máx. 6 MB).",
     audio_formato: "El archivo no es un audio válido (usa MP3, M4A, OGG o WAV).",
     limite_musica: "La lista de música está llena (máx. 10). Borra alguna antes de añadir otra.",
     ritmo: "El ritmo no es válido.",
@@ -610,6 +610,7 @@
   // Música de espera
   function musicaObtener() { return conSesion("musica_obtener", {}); }
   function musicaConfig(activa, ritmo) { return conSesion("musica_guardar_config", { p_activa: !!activa, p_ritmo: ritmo }); }
+  function musicaReproduccion(orden, bucle) { return conSesion("musica_guardar_reproduccion", { p_orden: orden, p_bucle: bucle || null }); }
   function musicaAgregar(nombre, audio) { return conSesion("musica_agregar", { p_nombre: nombre, p_audio: audio }); }
   function musicaBorrar(id) { return conSesion("musica_borrar", { p_id: id }); }
   function musicaAudio(id) { return conSesion("musica_audio", { p_id: id }); }
@@ -852,7 +853,7 @@
     encuestaSinVotar: encuestaSinVotar,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
     crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes,
-    musicaObtener: musicaObtener, musicaConfig: musicaConfig, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,
+    musicaObtener: musicaObtener, musicaConfig: musicaConfig, musicaReproduccion: musicaReproduccion, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,
