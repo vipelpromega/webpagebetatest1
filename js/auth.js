@@ -511,7 +511,7 @@
     ya_pendiente: "Ya tienes una solicitud pendiente.",
     usuario: "Escribe un nombre de usuario válido.",
     limite: "Llegaste al límite de usuarios bloqueados.",
-    audio_grande: "La música pesa demasiado (máx. 2 MB).",
+    audio_grande: "La música pesa demasiado (máx. 4 MB).",
     audio_formato: "El archivo no es un audio válido (usa MP3, M4A, OGG o WAV).",
     limite_musica: "La lista de música está llena (máx. 10). Borra alguna antes de añadir otra.",
     ritmo: "El ritmo no es válido.",

@@ -3281,10 +3281,13 @@ insert into public.musica_config (id) values (true) on conflict do nothing;
 create table if not exists public.musica_espera (
   id     uuid primary key default gen_random_uuid(),
   nombre text not null check (char_length(nombre) between 1 and 60),
-  audio  text not null check (char_length(audio) <= 3000000),
+  audio  text not null check (char_length(audio) <= 6000000),
   marcas jsonb not null default '[]'::jsonb,   -- segundos de la pista en que cae un latido (modo «personalizado»)
   creado timestamptz not null default now()
 );
+-- subir el límite si la tabla ya existía con el anterior (3 000 000)
+alter table public.musica_espera drop constraint if exists musica_espera_audio_check;
+alter table public.musica_espera add constraint musica_espera_audio_check check (char_length(audio) <= 6000000);
 alter table public.musica_config enable row level security;
 alter table public.musica_espera enable row level security;
 revoke all on table public.musica_config, public.musica_espera from public, anon, authenticated;
@@ -3329,7 +3332,7 @@ begin
   nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
   if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
   if char_length(nom) > 60 then nom := left(nom, 60); end if;
-  if p_audio is null or char_length(p_audio) > 3000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
+  if p_audio is null or char_length(p_audio) > 6000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
   if left(p_audio, 80) !~ '^data:audio/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm);base64,'
      or substr(p_audio, position(',' in p_audio) + 1) ~ '[^A-Za-z0-9+/=]' then
     return jsonb_build_object('ok', false, 'error', 'audio_formato');

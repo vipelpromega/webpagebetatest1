@@ -167,7 +167,7 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 Junto al botón de añadir temporizador hay un botón (solo icono) que abre la tarjeta **Música de espera**:
 
 - **Activar/desactivar** la música.
-- **Añadir música** (MP3, M4A, OGG o WAV, hasta ~2 MB, máx. 10). Se muestra en la lista al lado de la tarjeta.
+- **Añadir música** (MP3, M4A, OGG o WAV, hasta ~4 MB, máx. 10). Se muestra en la lista al lado de la tarjeta.
 - **Ritmo**: *Normal* (usa `PERIODO` de `js/latidos.js`, ahora 525 ms) o *Personalizado* (botón **Grabar ritmo**: suena la música y cada clic/barra espaciadora guarda una línea; el latido aparece cuando la música llega a una línea).
 
 Suena solo mientras un temporizador «Evento importante» tenga menos de 2 días. Hay un botón para silenciar y el navegador necesita un primer clic en la página para permitir el sonido. Requiere volver a ejecutar `supabase/schema.sql`.

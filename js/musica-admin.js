@@ -3,7 +3,7 @@
   "use strict";
   var A = window.Auth;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
-  var MAX_BYTES = 2.2 * 1024 * 1024;
+  var MAX_BYTES = 4 * 1024 * 1024;
   var TIPOS = /^audio\/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm)$/;
   function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
   function icono(d) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.appendChild(p); return s; }
@@ -37,7 +37,7 @@
     var archivo = el("input"); archivo.type = "file"; archivo.accept = "audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/x-wav,audio/webm,.mp3,.m4a,.ogg,.wav"; archivo.className = "sr-only"; archivo.tabIndex = -1; archivo.setAttribute("aria-hidden", "true");
     var añadir = el("button", "btn secondary me-btn"); añadir.type = "button"; añadir.append(icono(D_MAS), el("span", "", t("Añadir música")));
     f2.append(añadir, archivo); cont.appendChild(f2);
-    cont.appendChild(el("p", "nota me-nota", t("MP3, M4A, OGG o WAV, de hasta 2 MB. Se añade a la lista de la derecha.")));
+    cont.appendChild(el("p", "nota me-nota", t("MP3, M4A, OGG o WAV, de hasta 4 MB. Se añade a la lista de la derecha.")));
     var err = el("p", "f-error"); err.setAttribute("role", "alert"); cont.appendChild(err);
 
     // 3) Ritmo
