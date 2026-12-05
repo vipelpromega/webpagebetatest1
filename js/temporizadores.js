@@ -155,7 +155,7 @@
       cargando = false;
       if (!r || !r.ok) { if (forzar) A.toast({ icono: A.iconos.reloj, tipo: "aviso", ms: 4000, texto: A.textoError(r && r.error) }); return; }
       if (r.ahora) { var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now(); }
-      puedeCrear = !!r.puede_crear; $("tz-nuevo").hidden = !puedeCrear;
+      puedeCrear = !!r.puede_crear; $("tz-nuevo").hidden = !puedeCrear; $("tz-musica").hidden = !puedeCrear;
       var items = (r.items || []).filter(function (x) { return x && RE_ID.test(x.id); });
       var h = JSON.stringify(items.map(function (x) { return [x.id, x.nombre, x.fin, !!x.importante, x.portada ? x.portada.d.length : 0]; }));
       if (h !== huella) { huella = h; pintarLista(items); if (window.Latidos) window.Latidos.recargar(); }
@@ -463,6 +463,7 @@
     $("tz-v-rejilla").addEventListener("click", function () { modoLista("rejilla", true); });
     $("tz-v-lista").addEventListener("click", function () { modoLista("lista", true); });
     $("tz-nuevo").addEventListener("click", function () { abrirCrear(null); });
+    $("tz-musica").addEventListener("click", function () { if (window.MusicaAdmin) window.MusicaAdmin.abrir(); });
     $("tz-lista").addEventListener("contextmenu", function (e) {
       var a = e.target.closest ? e.target.closest(".tz-card") : null;
       if (!a || !puedeCrear) { cerrarMenu(); return; }   // los demás usuarios ven el menú normal del navegador

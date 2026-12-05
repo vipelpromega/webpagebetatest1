@@ -1,4 +1,4 @@
-// Fondo de «Evento importante»: partículas (círculos y estrellas) que suben, con un latido cada 0.7 s
+// Fondo de «Evento importante»: partículas (círculos y estrellas) que suben, con un latido cada 0.525 s
 // (la velocidad se dispara y vuelve a bajar) y un pequeño destello del fondo en cada latido.
 // Uso: Latidos.poner(intensidad)  // 0 = apagado, 0..1 = más cerca del final → más fuerte
 (function () {
@@ -6,7 +6,8 @@
   if (window.Latidos) return;
   var SIN_MOV = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var cv = null, cx = null, parts = [], intensidad = 0, objetivo = 0, raf = 0, ult = 0, color = [96, 205, 255], w = 0, h = 0, dpr = 1;
-  var PERIODO = 525; // ms entre latidos
+  var PERIODO = 525; // ms entre latidos (el tiempo del latido «normal»)
+  var externo = false, ultLatido = 0, cuentaExterna = 0;
 
   function crear() {
     if (cv || SIN_MOV) return;
@@ -40,7 +41,7 @@
     intensidad += (objetivo - intensidad) * Math.min(1, dt * 2);       // aparece y se va con suavidad
     if (objetivo === 0 && intensidad < .01) { cv.style.opacity = "0"; cancelAnimationFrame(raf); raf = 0; cx.clearRect(0, 0, cv.width, cv.height); return; }
     cv.style.opacity = "1";
-    var fase = (Date.now() % PERIODO) / PERIODO, latido = Math.exp(-fase * 7);   // 1 en el latido, baja hasta ~0
+    var fase = externo ? Math.min(1, (performance.now() - ultLatido) / PERIODO) : (Date.now() % PERIODO) / PERIODO, latido = Math.exp(-fase * 7);   // 1 en el latido, baja hasta ~0
     var vel = 1 + 5 * intensidad * latido;
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
     // Destello: un resplandor suave del color de acento que late
@@ -62,26 +63,32 @@
   }
 
   // ---- Quién lo enciende: cualquier página, para cuentas con sesión ----
-  var DOS_DIAS = 2 * 864e5, fines = [], desfase = 0;
+  var DOS_DIAS = 2 * 864e5, fines = [], desfase = 0, musica = null;
   function evaluar() {
     var ya = Date.now() + desfase, k = 0;
     fines.forEach(function (f) { var r = f - ya; if (r > 0 && r < DOS_DIAS) k = Math.max(k, 1 - r / DOS_DIAS); });
     poner(k > 0 ? .45 + .55 * k : 0);
+    if (window.MusicaEspera) window.MusicaEspera.estado(musica, k > 0);   // la música suena mientras dura el latido
   }
   function recargar() {
     var A = window.Auth; if (!A || A.estado() !== "usuario" || !A.temporizadoresImportantes) return;
     A.temporizadoresImportantes().then(function (r) {
       if (!r || !r.ok) return;
       var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now();
+      musica = r.musica || null;
       fines = (r.items || []).map(function (i) { return new Date(i.fin).getTime(); }).filter(function (n) { return !isNaN(n); });
       evaluar();
     });
   }
   function iniciar() {
-    if (SIN_MOV || !window.Auth || window.Auth.estado() !== "usuario") return;
+    if (!window.Auth || window.Auth.estado() !== "usuario") return;
     recargar(); setInterval(evaluar, 1000); setInterval(function () { if (!document.hidden) recargar(); }, 60000);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) recargar(); });
   }
-  window.Latidos = { poner: poner, recargar: recargar, activo: function () { return objetivo > 0; } };
+  window.Latidos = {
+    poner: poner, recargar: recargar,
+    // Latidos «a mano» (los marca la música en el ritmo personalizado)
+    externo: function (v) { externo = !!v; }, latir: function () { ultLatido = performance.now(); cuentaExterna++; },
+    cuenta: function () { return cuentaExterna; }, activo: function () { return objetivo > 0; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

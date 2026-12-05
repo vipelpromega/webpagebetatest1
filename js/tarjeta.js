@@ -14,6 +14,7 @@
     tarjeta.className = "tarjeta-flotante"; tarjeta.setAttribute("role", "dialog");
     tarjeta.setAttribute("aria-modal", "true"); tarjeta.setAttribute("aria-labelledby", id);
     tarjeta.append(h2, contenido);
+    if (opts && opts.clase) tarjeta.classList.add(opts.clase);   // se pone antes de medir (para colocarla al costado de otra)
     const fondo = document.createElement("div"); fondo.className = "tarjeta-fondo"; fondo.appendChild(tarjeta);
     let cerrada = false;
     const cerrar = () => {

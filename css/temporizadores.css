@@ -25,8 +25,10 @@
 }
 .tz-barra .panel-icono[data-tooltip]:hover::after, .tz-barra .panel-icono[data-tooltip]:focus-visible::after,
 .tz-detalle .panel-icono[data-tooltip]:hover::after, .tz-detalle .panel-icono[data-tooltip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .25s; }
-.tz-barra .tz-nuevo[data-tooltip]::after { left: auto; right: 0; transform: translate(0, -4px); }
-.tz-barra .tz-nuevo[data-tooltip]:hover::after, .tz-barra .tz-nuevo[data-tooltip]:focus-visible::after { transform: none; }
+.tz-acciones { display: flex; gap: 6px; }
+.tz-barra .tz-acciones .panel-icono[data-tooltip]::after { left: auto; right: 0; transform: translate(0, -4px); }
+.tz-barra .tz-acciones .panel-icono[data-tooltip]:hover::after, .tz-barra .tz-acciones .panel-icono[data-tooltip]:focus-visible::after { transform: none; }
+.tz-barra .tz-musica[hidden] { display: none; }
 
 /* ---------- Lista ---------- */
 .tz-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -197,3 +199,47 @@ body.eventos-ancho { --content-w: 1600px; }
 /* Detrás del detalle: fondo oscuro que deja pasar el efecto de «Evento importante» (el lienzo va encima, a 1000) */
 body.tz-abierto::after { content: ""; position: fixed; inset: 0; z-index: 999; background: #07070D; animation: tz-fondo-entra .25s ease both; pointer-events: none; }
 @keyframes tz-fondo-entra { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Música de espera (tarjetas) ---------- */
+.me-tarjeta { width: min(100%, 420px); }
+.me-form { gap: 6px; }
+.me-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.me-et { font-size: 14px; font-weight: 600; }
+.me-nota { margin: 0 0 6px; }
+.me-btn { display: inline-flex; align-items: center; gap: 8px; }
+.me-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.me-btn[hidden] { display: none; }
+.me-switch { position: relative; display: inline-block; width: 40px; height: 20px; flex: none; cursor: pointer; }
+.me-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.me-switch-pista { position: absolute; inset: 0; border: 1px solid var(--text); border-radius: 10px; background: transparent; transition: background .15s, border-color .15s; }
+.me-switch-pista::after { content: ""; position: absolute; top: 4px; left: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--text); transition: transform .2s var(--ease-out, ease), width .15s, background .15s; }
+.me-switch input:checked + .me-switch-pista { background: var(--accent-bg, var(--accent)); border-color: transparent; }
+.me-switch input:checked + .me-switch-pista::after { transform: translateX(20px); background: var(--on-accent, #fff); }
+.me-switch input:focus-visible + .me-switch-pista { outline: 2px solid var(--accent); outline-offset: 2px; }
+.me-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--subtle); border: 1px solid var(--border); border-radius: 6px; }
+.me-seg button { height: 30px; padding: 0 14px; font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.me-seg button:hover { background: var(--subtle-hover); }
+.me-seg button[aria-pressed="true"] { background: var(--accent-bg, var(--accent)); color: var(--on-accent, #fff); }
+.me-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.me-tarjeta-lista { width: min(100%, 300px); }
+.me-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.me-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; background: var(--subtle); border: 1px solid var(--border); border-radius: 6px; }
+.me-item > svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.me-item-tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.me-item-n { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-item-s { font-size: 12px; color: var(--muted); }
+.me-borrar { width: 32px; height: 32px; }
+.me-borrar.seguro { color: #c42b1c; border-color: #c42b1c; }
+.me-vacia[hidden] { display: none; }
+.me-tarjeta-grab { width: min(100%, 460px); }
+.me-sel { width: 100%; box-sizing: border-box; }
+.me-tiempo { margin: 10px 0 4px; text-align: center; font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.me-linea { position: relative; height: 28px; margin: 2px 0; background: var(--subtle); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.me-marca { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; }
+.me-cabeza { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); opacity: .7; }
+.me-info { margin: 2px 0 8px; text-align: center; }
+.me-botones { display: flex; gap: 10px; justify-content: center; }
+.me-marcar { flex: 1; max-width: 220px; height: 52px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.me-marcar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.me-marcar.toque { animation: me-toque .18s ease-out; }
+@keyframes me-toque { from { transform: scale(.94); } to { transform: none; } }

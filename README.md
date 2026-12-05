@@ -161,3 +161,13 @@ Animaciones de entrada/salida de tarjetas y cambio de página, selector de color
 - SQL: `publicar_encuesta` (con `p_segundos`), `listar_encuestas` (pública), `votar_encuesta`, `finalizar_encuesta`, `retirar_encuesta`, `encuesta_sin_votar` (tablas `encuestas`, `encuesta_opciones`, `encuesta_votos` con RLS). El tiempo se calcula con la hora del servidor.
 
 - Panel de administración: las tarjetas se mueven y cambian de tamaño con animación (al agregar opciones, cambiar de pestaña o aparecer/desaparecer «Encuestas en vivo»); una encuesta cerrada se desvanece antes de irse.
+
+## Música de espera (solo administradores)
+
+Junto al botón de añadir temporizador hay un botón (solo icono) que abre la tarjeta **Música de espera**:
+
+- **Activar/desactivar** la música.
+- **Añadir música** (MP3, M4A, OGG o WAV, hasta ~2 MB, máx. 10). Se muestra en la lista al lado de la tarjeta.
+- **Ritmo**: *Normal* (usa el tiempo de `PERIODO` en `js/latidos.js`) o *Personalizado* (botón **Grabar ritmo**: suena la música y cada clic/barra espaciadora guarda una línea; el latido aparece cuando la música llega a una línea).
+
+Suena solo mientras un temporizador «Evento importante» tenga menos de 2 días. Hay un botón para silenciar y el navegador necesita un primer clic en la página para permitir el sonido. Requiere volver a ejecutar `supabase/schema.sql`.

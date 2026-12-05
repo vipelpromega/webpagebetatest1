@@ -511,6 +511,11 @@
     ya_pendiente: "Ya tienes una solicitud pendiente.",
     usuario: "Escribe un nombre de usuario válido.",
     limite: "Llegaste al límite de usuarios bloqueados.",
+    audio_grande: "La música pesa demasiado (máx. 2 MB).",
+    audio_formato: "El archivo no es un audio válido (usa MP3, M4A, OGG o WAV).",
+    limite_musica: "La lista de música está llena (máx. 10). Borra alguna antes de añadir otra.",
+    ritmo: "El ritmo no es válido.",
+    marcas: "Las marcas del ritmo no son válidas.",
     limite_temporizadores: "Se alcanzó el máximo de temporizadores. Borra alguno antes de crear otro.",
     nombre_vacio: "Escribe el nombre del evento.",
     nombre_largo: "El nombre es demasiado largo (máx. 60 caracteres).",
@@ -602,6 +607,13 @@
   function editarTemporizador(id, nombre, fin, descripcion, imagenes) { return conSesion("editar_temporizador", { p_id: id, p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
   function marcarTemporizadorImportante(id, valor) { return conSesion("marcar_temporizador_importante", { p_id: id, p_valor: !!valor }); }
   function temporizadoresImportantes() { return conSesion("temporizadores_importantes", {}); }
+  // Música de espera
+  function musicaObtener() { return conSesion("musica_obtener", {}); }
+  function musicaConfig(activa, ritmo) { return conSesion("musica_guardar_config", { p_activa: !!activa, p_ritmo: ritmo }); }
+  function musicaAgregar(nombre, audio) { return conSesion("musica_agregar", { p_nombre: nombre, p_audio: audio }); }
+  function musicaBorrar(id) { return conSesion("musica_borrar", { p_id: id }); }
+  function musicaAudio(id) { return conSesion("musica_audio", { p_id: id }); }
+  function musicaMarcas(id, marcas) { return conSesion("musica_guardar_marcas", { p_id: id, p_marcas: marcas }); }
   function borrarTemporizador(id) { return conSesion("borrar_temporizador", { p_id: id }); }
   function descartarMensaje(id) { return conSesion("descartar_mensaje", { p_id: id }); }
   function mensajesEnviados() { return conSesion("mensajes_enviados", {}); }
@@ -628,6 +640,9 @@
     // Fondo de «Evento importante» (partículas y latidos): en todas las páginas
     if (!document.querySelector('link[href$="css/latidos.css"]')) {
       var l2 = document.createElement("link"); l2.rel = "stylesheet"; l2.href = "css/latidos.css"; document.head.appendChild(l2);
+    }
+    if (!document.querySelector('script[src$="js/musica-espera.js"]')) {
+      var s3 = document.createElement("script"); s3.src = "js/musica-espera.js"; document.body.appendChild(s3);
     }
     if (!document.querySelector('script[src$="js/latidos.js"]')) {
       var s2 = document.createElement("script"); s2.src = "js/latidos.js"; document.body.appendChild(s2);
@@ -836,7 +851,8 @@
     retirarEncuesta: retirarEncuesta,
     encuestaSinVotar: encuestaSinVotar,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
-    crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes, borrarTemporizador: borrarTemporizador,
+    crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes,
+    musicaObtener: musicaObtener, musicaConfig: musicaConfig, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

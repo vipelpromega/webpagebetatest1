@@ -3268,6 +3268,126 @@ end $$;
 revoke all on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) from public, anon, authenticated;
 grant execute on function public.editar_temporizador(text, uuid, text, timestamptz, text, jsonb) to anon, authenticated;
 
+-- =====================================================================
+--  Música de espera: suena mientras hay un «Evento importante» a menos de 2 días.
+--  La configuración y la lista las manejan solo fundadores y @yauyo; la oyen todas las cuentas.
+-- =====================================================================
+create table if not exists public.musica_config (
+  id     boolean primary key default true check (id),
+  activa boolean not null default false,
+  ritmo  text not null default 'normal' check (ritmo in ('normal', 'personalizado'))
+);
+insert into public.musica_config (id) values (true) on conflict do nothing;
+create table if not exists public.musica_espera (
+  id     uuid primary key default gen_random_uuid(),
+  nombre text not null check (char_length(nombre) between 1 and 60),
+  audio  text not null check (char_length(audio) <= 3000000),
+  marcas jsonb not null default '[]'::jsonb,   -- segundos de la pista en que cae un latido (modo «personalizado»)
+  creado timestamptz not null default now()
+);
+alter table public.musica_config enable row level security;
+alter table public.musica_espera enable row level security;
+revoke all on table public.musica_config, public.musica_espera from public, anon, authenticated;
+
+-- Configuración y lista (sin el audio) tal como la necesita el cliente
+create or replace function privado.musica_resumen()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('activa', c.activa, 'ritmo', c.ritmo, 'pistas', coalesce((
+    select jsonb_agg(jsonb_build_object('id', m.id, 'nombre', m.nombre, 'marcas', m.marcas) order by m.creado) from public.musica_espera m), '[]'::jsonb))
+  from public.musica_config c where c.id
+$$;
+revoke all on function privado.musica_resumen() from public, anon, authenticated;
+
+create or replace function public.musica_obtener(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'puede_editar', privado.puede_eventos(v.id)) || privado.musica_resumen();
+end $$;
+
+create or replace function public.musica_guardar_config(p_token text, p_activa boolean, p_ritmo text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if p_ritmo is null or p_ritmo not in ('normal', 'personalizado') then return jsonb_build_object('ok', false, 'error', 'ritmo'); end if;
+  update public.musica_config set activa = coalesce(p_activa, false), ritmo = p_ritmo where id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.musica_agregar(p_token text, p_nombre text, p_audio text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; nom text; n uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
+  if char_length(nom) > 60 then nom := left(nom, 60); end if;
+  if p_audio is null or char_length(p_audio) > 3000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
+  if left(p_audio, 80) !~ '^data:audio/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm);base64,'
+     or substr(p_audio, position(',' in p_audio) + 1) ~ '[^A-Za-z0-9+/=]' then
+    return jsonb_build_object('ok', false, 'error', 'audio_formato');
+  end if;
+  if (select count(*) from public.musica_espera) >= 10 then return jsonb_build_object('ok', false, 'error', 'limite_musica'); end if;
+  insert into public.musica_espera (nombre, audio) values (nom, p_audio) returning id into n;
+  return jsonb_build_object('ok', true, 'id', n);
+end $$;
+
+create or replace function public.musica_borrar(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.musica_espera where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.musica_audio(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; a text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select audio into a from public.musica_espera where id = p_id;
+  if a is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true, 'audio', a);
+end $$;
+
+create or replace function public.musica_guardar_marcas(p_token text, p_id uuid, p_marcas jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; e jsonb; lista numeric[] := '{}'; x numeric; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if p_marcas is null or jsonb_typeof(p_marcas) <> 'array' or jsonb_array_length(p_marcas) > 1000 then return jsonb_build_object('ok', false, 'error', 'marcas'); end if;
+  for e in select jsonb_array_elements(p_marcas) loop
+    if jsonb_typeof(e) <> 'number' then return jsonb_build_object('ok', false, 'error', 'marcas'); end if;
+    x := round((e #>> '{}')::numeric, 3);
+    if x < 0 or x > 7200 then return jsonb_build_object('ok', false, 'error', 'marcas'); end if;
+    lista := lista || x;
+  end loop;
+  update public.musica_espera set marcas = coalesce((select jsonb_agg(z order by z) from unnest(lista) z), '[]'::jsonb) where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.musica_obtener(text), public.musica_guardar_config(text, boolean, text), public.musica_agregar(text, text, text),
+  public.musica_borrar(text, uuid), public.musica_audio(text, uuid), public.musica_guardar_marcas(text, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.musica_obtener(text), public.musica_guardar_config(text, boolean, text), public.musica_agregar(text, text, text),
+  public.musica_borrar(text, uuid), public.musica_audio(text, uuid), public.musica_guardar_marcas(text, uuid, jsonb) to anon, authenticated;
+
 -- Solo los «Evento importante» que terminan en menos de 2 días (ligero: lo consulta cada página para el efecto de fondo)
 create or replace function public.temporizadores_importantes(p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -3277,7 +3397,8 @@ begin
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   return jsonb_build_object('ok', true, 'ahora', now(), 'items', coalesce((
     select jsonb_agg(jsonb_build_object('id', t.id, 'fin', t.fin) order by t.fin)
-      from public.temporizadores t where t.importante and t.fin > now() and t.fin < now() + interval '2 days'), '[]'::jsonb));
+      from public.temporizadores t where t.importante and t.fin > now() and t.fin < now() + interval '2 days'), '[]'::jsonb),
+    'musica', (select case when c.activa then privado.musica_resumen() else null end from public.musica_config c where c.id));
 end $$;
 revoke all on function public.temporizadores_importantes(text) from public, anon, authenticated;
 grant execute on function public.temporizadores_importantes(text) to anon, authenticated;
