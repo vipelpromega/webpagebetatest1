@@ -162,6 +162,7 @@ a, button, input, select, textarea, summary, [role="button"], .perfil-stat, .per
 /* Imágenes y fotos aparecen con fundido */
 .u-avatar img, .perfil-avatar img, .tarjeta-mini img { animation: m-fundido .4s ease both; }
 /* Tarjeta de insignias al costado: se desliza desde el lado */
+.tarjeta-fondo.lado { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .tarjeta-fondo.lado .tarjeta-flotante { animation: m-lateral .45s var(--ease-out) both; }
 .tarjeta-fondo.lado.saliendo .tarjeta-flotante { animation: m-lateral-sale .24s var(--ease-in) both; }
 @keyframes m-lateral { from { opacity: 0; transform: translateX(-26px) scale(.96); } to { opacity: 1; transform: none; } }
