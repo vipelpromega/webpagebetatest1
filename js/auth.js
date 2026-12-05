@@ -514,6 +514,7 @@
     audio_grande: "La música pesa demasiado (máx. 6 MB).",
     audio_formato: "El archivo no es un audio válido (usa MP3, M4A, OGG o WAV).",
     limite_musica: "La lista de música está llena (máx. 10). Borra alguna antes de añadir otra.",
+    cola_llena: "La cola de música está llena (máx. 5). Inténtalo cuando suene alguna.",
     ritmo: "El ritmo no es válido.",
     marcas: "Las marcas del ritmo no son válidas.",
     limite_temporizadores: "Se alcanzó el máximo de temporizadores. Borra alguno antes de crear otro.",
@@ -611,6 +612,12 @@
   function musicaObtener() { return conSesion("musica_obtener", {}); }
   function musicaConfig(activa, ritmo) { return conSesion("musica_guardar_config", { p_activa: !!activa, p_ritmo: ritmo }); }
   function musicaReproduccion(orden, bucle) { return conSesion("musica_guardar_reproduccion", { p_orden: orden, p_bucle: bucle || null }); }
+  function colaListar() { return conSesion("musica_cola_listar", {}); }
+  function colaAgregar(nombre, audio) { return conSesion("musica_cola_agregar", { p_nombre: nombre, p_audio: audio }); }
+  function colaDecidir(id, aprobar) { return conSesion("musica_cola_decidir", { p_id: id, p_aprobar: !!aprobar }); }
+  function colaQuitar(id) { return conSesion("musica_cola_quitar", { p_id: id }); }
+  function colaAudio(id) { return conSesion("musica_cola_audio", { p_id: id }); }
+  function colaReproducida(id) { return conSesion("musica_cola_reproducida", { p_id: id }); }
   function musicaAgregar(nombre, audio) { return conSesion("musica_agregar", { p_nombre: nombre, p_audio: audio }); }
   function musicaBorrar(id) { return conSesion("musica_borrar", { p_id: id }); }
   function musicaAudio(id) { return conSesion("musica_audio", { p_id: id }); }
@@ -853,7 +860,7 @@
     encuestaSinVotar: encuestaSinVotar,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
     crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes,
-    musicaObtener: musicaObtener, musicaConfig: musicaConfig, musicaReproduccion: musicaReproduccion, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,
+    musicaObtener: musicaObtener, musicaConfig: musicaConfig, colaListar: colaListar, colaAgregar: colaAgregar, colaDecidir: colaDecidir, colaQuitar: colaQuitar, colaAudio: colaAudio, colaReproducida: colaReproducida, musicaReproduccion: musicaReproduccion, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,
     mensajesPublicos: mensajesPublicos,
     descartarMensaje: descartarMensaje,
     mensajesEnviados: mensajesEnviados,

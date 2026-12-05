@@ -173,3 +173,7 @@ Junto al botón de añadir temporizador hay un botón (solo icono) que abre la t
 Suena solo mientras un temporizador «Evento importante» tenga menos de 2 días. Hay un botón para silenciar y el navegador necesita un primer clic en la página para permitir el sonido. Requiere volver a ejecutar `supabase/schema.sql`.
 
 Reproducción: en la lista de música se elige **En orden** o **Aleatorio**, y el botón de repetir de cada pista la deja sola en **bucle**. Mientras suena, un panel abajo a la derecha (en cualquier página) muestra la pista, el tiempo/duración y el botón de silenciar; al cambiar de página la música sigue donde iba. Límite por archivo: 6 MB.
+
+**Música en cola** (botón visible para todas las cuentas en Eventos → Temporizadores): cualquiera propone música (MP3/M4A/OGG/WAV, hasta 6 MB); entre todas caben como máximo **5** en la cola (pendientes + aprobadas). Un administrador (fundador o @yauyo) la escucha y la aprueba o rechaza desde esa misma tarjeta; la de un administrador entra ya aprobada. Las aprobadas suenan una vez, tras la pista actual, y salen de la cola.
+
+El panel de música es solo un icono hasta que el cursor pasa por encima (crece con animación) y tiene barra de volumen (se recuerda en el navegador).

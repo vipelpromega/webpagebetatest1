@@ -28,7 +28,11 @@
 .tz-acciones { display: flex; gap: 6px; }
 .tz-barra .tz-acciones .panel-icono[data-tooltip]::after { left: auto; right: 0; transform: translate(0, -4px); }
 .tz-barra .tz-acciones .panel-icono[data-tooltip]:hover::after, .tz-barra .tz-acciones .panel-icono[data-tooltip]:focus-visible::after { transform: none; }
-.tz-barra .tz-musica[hidden] { display: none; }
+.tz-barra .tz-musica[hidden], .tz-barra .tz-cola[hidden] { display: none; }
+.mc-cuenta { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.mc-lista { margin-bottom: 8px; }
+.mc-ok { color: var(--accent); border-color: var(--accent); }
+.mc-pend { border-color: var(--accent); }
 
 /* ---------- Lista ---------- */
 .tz-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }

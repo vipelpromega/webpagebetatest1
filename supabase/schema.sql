@@ -3293,6 +3293,18 @@ alter table public.musica_config add column if not exists orden text not null de
 alter table public.musica_config drop constraint if exists musica_config_orden_check;
 alter table public.musica_config add constraint musica_config_orden_check check (orden in ('secuencial', 'aleatorio'));
 alter table public.musica_config add column if not exists bucle uuid references public.musica_espera(id) on delete set null;
+-- Cola de música propuesta por cualquier cuenta: un administrador la aprueba y suena una vez (máx. 5 entre pendientes y aprobadas)
+create table if not exists public.musica_cola (
+  id         uuid primary key default gen_random_uuid(),
+  usuario_id uuid not null references public.usuarios(id) on delete cascade,
+  nombre     text not null check (char_length(nombre) between 1 and 60),
+  audio      text not null check (char_length(audio) <= 8000000),
+  estado     text not null default 'pendiente' check (estado in ('pendiente', 'aprobada')),
+  creado     timestamptz not null default now()
+);
+alter table public.musica_cola enable row level security;
+revoke all on table public.musica_cola from public, anon, authenticated;
+
 alter table public.musica_config enable row level security;
 alter table public.musica_espera enable row level security;
 revoke all on table public.musica_config, public.musica_espera from public, anon, authenticated;
@@ -3300,7 +3312,7 @@ revoke all on table public.musica_config, public.musica_espera from public, anon
 -- Configuración y lista (sin el audio) tal como la necesita el cliente
 create or replace function privado.musica_resumen()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('activa', c.activa, 'ritmo', c.ritmo, 'orden', c.orden, 'bucle', c.bucle, 'pistas', coalesce((
+  select jsonb_build_object('activa', c.activa, 'ritmo', c.ritmo, 'orden', c.orden, 'bucle', c.bucle, 'cola', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'nombre', q.nombre) order by q.creado) from public.musica_cola q where q.estado = 'aprobada'), '[]'::jsonb), 'pistas', coalesce((
     select jsonb_agg(jsonb_build_object('id', m.id, 'nombre', m.nombre, 'marcas', m.marcas) order by m.creado) from public.musica_espera m), '[]'::jsonb))
   from public.musica_config c where c.id
 $$;
@@ -3339,6 +3351,96 @@ begin
   update public.musica_config set orden = p_orden, bucle = p_bucle where id;
   return jsonb_build_object('ok', true);
 end $$;
+
+-- ---- Cola de propuestas ----
+create or replace function public.musica_cola_listar(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; adm boolean;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  adm := privado.puede_eventos(v.id);
+  return jsonb_build_object('ok', true, 'puede_editar', adm, 'total', (select count(*) from public.musica_cola), 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', q.id, 'nombre', q.nombre, 'estado', q.estado, 'de', u.nombre, 'mia', q.usuario_id = v.id) order by q.creado)
+      from public.musica_cola q join public.usuarios u on u.id = q.usuario_id
+     where adm or q.usuario_id = v.id), '[]'::jsonb));
+end $$;
+
+create or replace function public.musica_cola_agregar(p_token text, p_nombre text, p_audio text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; nom text; n uuid; adm boolean;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  adm := privado.puede_eventos(v.id);
+  nom := btrim(regexp_replace(coalesce(p_nombre, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if nom = '' then return jsonb_build_object('ok', false, 'error', 'nombre_vacio'); end if;
+  if char_length(nom) > 60 then nom := left(nom, 60); end if;
+  if p_audio is null or char_length(p_audio) > 8000000 then return jsonb_build_object('ok', false, 'error', 'audio_grande'); end if;
+  if left(p_audio, 80) !~ '^data:audio/(mpeg|mp3|mp4|x-m4a|aac|ogg|wav|x-wav|webm);base64,'
+     or substr(p_audio, position(',' in p_audio) + 1) ~ '[^A-Za-z0-9+/=]' then
+    return jsonb_build_object('ok', false, 'error', 'audio_formato');
+  end if;
+  if (select count(*) from public.musica_cola) >= 5 then return jsonb_build_object('ok', false, 'error', 'cola_llena'); end if;
+  insert into public.musica_cola (usuario_id, nombre, audio, estado) values (v.id, nom, p_audio, case when adm then 'aprobada' else 'pendiente' end) returning id into n;
+  return jsonb_build_object('ok', true, 'id', n, 'estado', case when adm then 'aprobada' else 'pendiente' end);
+end $$;
+
+create or replace function public.musica_cola_decidir(p_token text, p_id uuid, p_aprobar boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  if coalesce(p_aprobar, false) then update public.musica_cola set estado = 'aprobada' where id = p_id;
+  else delete from public.musica_cola where id = p_id; end if;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Quitar: su dueño (mientras está pendiente) o un administrador
+create or replace function public.musica_cola_quitar(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  delete from public.musica_cola where id = p_id and (privado.puede_eventos(v.id) or (usuario_id = v.id and estado = 'pendiente'));
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Audio: de una aprobada (cualquiera, para que suene) o de una pendiente (su dueño o un administrador)
+create or replace function public.musica_cola_audio(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; a text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select q.audio into a from public.musica_cola q
+   where q.id = p_id and (q.estado = 'aprobada' or q.usuario_id = v.id or privado.puede_eventos(v.id));
+  if a is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true, 'audio', a);
+end $$;
+
+-- Una aprobada que ya sonó sale de la cola
+create or replace function public.musica_cola_reproducida(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  delete from public.musica_cola where id = p_id and estado = 'aprobada';
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.musica_cola_listar(text), public.musica_cola_agregar(text, text, text), public.musica_cola_decidir(text, uuid, boolean),
+  public.musica_cola_quitar(text, uuid), public.musica_cola_audio(text, uuid), public.musica_cola_reproducida(text, uuid) from public, anon, authenticated;
+grant execute on function public.musica_cola_listar(text), public.musica_cola_agregar(text, text, text), public.musica_cola_decidir(text, uuid, boolean),
+  public.musica_cola_quitar(text, uuid), public.musica_cola_audio(text, uuid), public.musica_cola_reproducida(text, uuid) to anon, authenticated;
 
 create or replace function public.musica_agregar(p_token text, p_nombre text, p_audio text)
 returns jsonb language plpgsql security definer set search_path = '' as $$

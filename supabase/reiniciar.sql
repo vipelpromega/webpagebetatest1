@@ -2,7 +2,7 @@
 -- Conserva la tabla `admins` (tu autorización del panel).
 -- OJO: también borra la contraseña maestra (hay que volver a fijarla).
 -- Después ejecuta schema.sql para volver a crear todo.
-drop table if exists public.musica_espera, public.musica_config, public.temporizadores, public.encuesta_votos, public.encuesta_opciones, public.encuestas, public.anuncios, public.mensajes_vistos, public.mensajes_globales, public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
+drop table if exists public.musica_cola, public.musica_espera, public.musica_config, public.temporizadores, public.encuesta_votos, public.encuesta_opciones, public.encuestas, public.anuncios, public.mensajes_vistos, public.mensajes_globales, public.solicitudes, public.bloqueos, public.avisos_dispositivo, public.dispositivos, public.solicitudes_intentos, public.solicitudes_amistad, public.amistades, public.seguimientos, public.codigos, public.sesiones, public.usuarios, public.historial,
                      public.intentos, public.auditoria, public.usuario_roles, public.roles cascade;
 drop schema if exists privado cascade;
 

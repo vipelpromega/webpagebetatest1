@@ -3,8 +3,8 @@
 (function () {
   "use strict";
   if (window.MusicaEspera) return;
-  var K_MUDO = "espera-mudo", K_POS = "espera-pos", VOLUMEN = .8;
-  var cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
+  var K_MUDO = "espera-mudo", K_POS = "espera-pos", K_VOL = "espera-vol";
+  var esCola = false, nombreActual = "", jugadas = {}, cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -12,6 +12,8 @@
   function ssGet() { try { return JSON.parse(localStorage.getItem(K_POS) || "null"); } catch (e) { return null; } }
   function ssSet(v) { try { v.ts = Date.now(); localStorage.setItem(K_POS, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
 
+  function vol() { var v = parseFloat(lsGet(K_VOL)); return isFinite(v) ? Math.min(1, Math.max(0, v)) : .8; }
+  function colaPend() { return cfg && cfg.cola ? cfg.cola.filter(function (q) { return !jugadas[q.id]; }) : []; }
   function pista() { return cfg && cfg.pistas ? cfg.pistas.filter(function (p) { return p.id === pistaId; })[0] : null; }
 
   function estado(c, hay) {
@@ -19,30 +21,38 @@
     var debe = !!(hay && c && c.activa && c.pistas && c.pistas.length);
     if (debe && !activo) arrancar();
     else if (!debe && activo) detener();
-    else if (debe && activo && audio && !pista()) siguiente();      // la pista que sonaba ya no está en la lista
+    else if (debe && activo && audio && !esCola && !pista()) siguiente();      // la pista que sonaba ya no está en la lista
     else if (debe && activo && audio) {
       var b = enBucle();
-      if (b && b !== pistaId) cargar(b, 0); else audio.loop = unaSola();
+      if (!esCola && b && b !== pistaId) cargar(b, 0); else audio.loop = !esCola && unaSola() && !colaPend().length;
     }
   }
 
   function arrancar() {
     activo = true;
     var g = ssGet(), p = g && cfg.pistas.filter(function (x) { return x.id === g.id; })[0];
+    var qg = g && !p && colaPend().filter(function (x) { return x.id === g.id; })[0];
     if (p && cfg.bucle && cfg.bucle !== p.id && cfg.pistas.some(function (x) { return x.id === cfg.bucle; })) p = null;
     // si venimos de otra página hace un instante, se descuenta lo que tardó en cargar
     var t0 = p ? (Number(g.t) || 0) + (Date.now() - (Number(g.ts) || Date.now()) < 20000 ? (Date.now() - Number(g.ts)) / 1000 : 0) : 0;
+    if (qg && Date.now() - (Number(g.ts) || 0) < 20000) { cargar(qg.id, (Number(g.t) || 0) + (Date.now() - Number(g.ts)) / 1000, qg.nombre); return; }
+    if (colaPend().length) { var q0 = colaPend()[0]; cargar(q0.id, 0, q0.nombre); return; }
     cargar(p ? p.id : primera(), t0);
   }
 
-  function cargar(id, t0) {
-    var n = ++seq; pistaId = id;
+  function cargar(id, t0, nombreCola) {
+    var n = ++seq; pistaId = id; esCola = !!nombreCola;
     if (audio) { audio.pause(); audio = null; }
-    window.Auth.musicaAudio(id).then(function (r) {
+    nombreActual = nombreCola || ((pista() || {}).nombre) || "";
+    (nombreCola ? window.Auth.colaAudio(id) : window.Auth.musicaAudio(id)).then(function (r) {
       if (n !== seq || !activo) return;
       if (!r || !r.ok || typeof r.audio !== "string") { return; }
-      var a = new Audio(r.audio); a.preload = "auto"; a.volume = 0; a.muted = lsGet(K_MUDO) === "1"; a.loop = unaSola();
-      a.addEventListener("ended", siguiente);
+      var a = new Audio(r.audio); a.preload = "auto"; a.volume = 0; a.muted = lsGet(K_MUDO) === "1"; a.loop = !esCola && unaSola() && !colaPend().length;
+      a.addEventListener("ended", function () {
+        if (n !== seq) return;
+        if (esCola) { jugadas[id] = true; try { window.Auth.colaReproducida(id).then(function () { if (window.Latidos) window.Latidos.recargar(); }); } catch (e) { /* sin red */ } }
+        siguiente();
+      });
       a.addEventListener("error", function () { if (n === seq && activo) setTimeout(siguiente, 1500); });
       a.addEventListener("loadedmetadata", function () { if (t0 > 0 && t0 < a.duration - 1) a.currentTime = t0; });
       audio = a; previo = t0 || 0; reproducir(); crearPanel(); bucle();
@@ -68,8 +78,8 @@
     if (fade) clearInterval(fade);
     fade = setInterval(function () {
       if (!audio) { clearInterval(fade); fade = null; return; }
-      audio.volume = Math.min(VOLUMEN, audio.volume + VOLUMEN / 30);
-      if (audio.volume >= VOLUMEN) { clearInterval(fade); fade = null; }
+      var m = vol(); audio.volume = Math.min(m, audio.volume + Math.max(m, .05) / 30);
+      if (audio.volume >= m) { clearInterval(fade); fade = null; }
     }, 50);
   }
 
@@ -82,7 +92,8 @@
   }
   function siguiente() {
     if (!activo || !cfg || !cfg.pistas.length) return;
-    var b = enBucle(); if (b) { if (b !== pistaId) cargar(b, 0); return; }
+    var qp = colaPend(); if (qp.length) { cargar(qp[0].id, 0, qp[0].nombre); return; }   // primero la música aprobada de la cola
+    var b = enBucle(); if (b) { cargar(b, 0); return; }
     if (cfg.orden === "aleatorio" && cfg.pistas.length > 1) {
       var otras = cfg.pistas.filter(function (p) { return p.id !== pistaId; });
       cargar(otras[Math.floor(Math.random() * otras.length)].id, 0); return;
@@ -98,7 +109,7 @@
       raf = requestAnimationFrame(paso);
       if (!audio) return;
       var cur = audio.currentTime, p = pista(), L = window.Latidos;
-      var propio = !!(cfg && cfg.ritmo === "personalizado" && p && p.marcas && p.marcas.length);
+      var propio = !!(cfg && !esCola && cfg.ritmo === "personalizado" && p && p.marcas && p.marcas.length);
       if (L) L.externo(propio);
       if (cur < previo) previo = 0;                       // volvió al principio (bucle o salto)
       if (propio && !audio.paused && L) {
@@ -132,12 +143,20 @@
   function crearPanel() {
     if (panel) return;
     panel = document.createElement("div"); panel.className = "espera-panel"; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", t("Música de espera"));
-    var ic = document.createElement("span"); ic.className = "espera-ico"; ic.innerHTML = ICO_NOTA;
+    var cuerpo = document.createElement("div"); cuerpo.className = "espera-cuerpo";
     var tx = document.createElement("div"); tx.className = "espera-tx";
     pNombre = document.createElement("span"); pNombre.className = "espera-nombre";
     pTiempo = document.createElement("span"); pTiempo.className = "espera-tiempo"; pTiempo.textContent = "0:00 / 0:00";
     var bar = document.createElement("div"); bar.className = "espera-barra"; pBarra = document.createElement("span"); bar.appendChild(pBarra);
-    tx.append(pNombre, bar, pTiempo);
+    var vr = document.createElement("div"); vr.className = "espera-vol";
+    var vi = document.createElement("input"); vi.type = "range"; vi.min = "0"; vi.max = "100"; vi.step = "1"; vi.value = String(Math.round(vol() * 100)); vi.className = "espera-vol-in";
+    vi.setAttribute("aria-label", t("Volumen")); vi.title = t("Volumen");
+    function pintaVol() { vi.style.setProperty("--v", vi.value + "%"); }
+    vi.addEventListener("input", function () {
+      lsSet(K_VOL, String(vi.value / 100)); if (fade) { clearInterval(fade); fade = null; } if (audio) audio.volume = vi.value / 100; pintaVol();
+    });
+    pintaVol(); vr.appendChild(vi);
+    tx.append(pNombre, bar, pTiempo, vr);
     pMudo = document.createElement("button"); pMudo.type = "button"; pMudo.className = "espera-mudo";
     function pinta() {
       var mudo = lsGet(K_MUDO) === "1";
@@ -147,11 +166,17 @@
     pMudo.addEventListener("click", function () {
       var mudo = lsGet(K_MUDO) !== "1"; lsSet(K_MUDO, mudo ? "1" : "0"); if (audio) audio.muted = mudo; pinta();
     });
-    pinta(); panel.append(ic, tx, pMudo); document.body.appendChild(panel);
+    pinta(); cuerpo.append(tx, pMudo);
+    // El icono es lo único visible: al pasar el cursor (o con foco/toque) el panel crece
+    var ic = document.createElement("button"); ic.type = "button"; ic.className = "espera-ico"; ic.innerHTML = ICO_NOTA; ic.setAttribute("aria-label", t("Música de espera")); ic.setAttribute("aria-expanded", "false");
+    ic.addEventListener("click", function () { var a = panel.classList.toggle("abierto"); ic.setAttribute("aria-expanded", String(a)); });
+    panel.addEventListener("mouseenter", function () { ic.setAttribute("aria-expanded", "true"); });
+    panel.addEventListener("mouseleave", function () { ic.setAttribute("aria-expanded", String(panel.classList.contains("abierto"))); });
+    panel.append(cuerpo, ic); document.body.appendChild(panel);
   }
   function pintarPanel() {
     if (!panel || !audio) return;
-    var p = pista(), n = p ? p.nombre : ""; if (pNombre.textContent !== n) pNombre.textContent = n;
+    var n = nombreActual; if (pNombre.textContent !== n) pNombre.textContent = n;
     var d = isFinite(audio.duration) ? audio.duration : 0, c = audio.currentTime || 0;
     var txt = fmt(c) + " / " + fmt(d); if (txt !== ultTxt) { ultTxt = txt; pTiempo.textContent = txt; }
     pBarra.style.width = (d ? Math.min(100, c / d * 100) : 0) + "%";
