@@ -25,7 +25,7 @@
 
   function construir(st) {
     var cont = el("div", "tarjeta-form me-form mc-form");
-    cont.appendChild(el("p", "nota me-nota", st.adm ? t("Aprueba o rechaza la música que proponen las cuentas. Las aprobadas suenan una vez.") : t("Propón una música: un administrador la revisa antes de que suene. Solo cabe un máximo de 5 en la cola.")));
+    cont.appendChild(el("p", "nota me-nota", st.adm ? t("Aprueba o rechaza la música que proponen las cuentas. Al aprobarla pasa a la lista de música y suena una vez tras la canción actual.") : t("Propón una música: un administrador la revisa y, si la aprueba, pasa a la lista de música y suena una vez. Máximo 5 en la cola.")));
     var cuenta = el("p", "mc-cuenta"); cont.appendChild(cuenta);
 
     var f = el("div", "me-fila"); f.appendChild(el("span", "me-et", t("Música")));
@@ -46,7 +46,7 @@
       st.items.forEach(function (q) {
         var li = el("li", "me-item");
         li.appendChild(icono("M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"));
-        var sub = (st.adm ? q.de + " · " : "") + t(q.estado === "aprobada" ? "Aprobada: sonará pronto" : "Pendiente de revisión");
+        var sub = q.de + " (@" + q.usuario + ")" + (q.mia ? " · " + t("tú") : "") + " · " + t("Pendiente de revisión");
         var tx = el("div", "me-item-tx"); tx.append(el("span", "me-item-n", q.nombre), el("span", "me-item-s", sub)); li.appendChild(tx);
         function boton(d, txt, cls, fn) { var b = el("button", "panel-icono me-borrar " + (cls || "")); b.type = "button"; b.title = txt; b.setAttribute("aria-label", txt); b.appendChild(icono(d)); b.addEventListener("click", function () { fn(b); }); li.appendChild(b); return b; }
         if (st.adm) {
@@ -59,12 +59,12 @@
               b.replaceChildren(icono(D_STOP)); b.setAttribute("aria-pressed", "true"); a.play().catch(function () { parar(); });
             });
           });
-          if (q.estado === "pendiente") {
+          {
             boton(D_OK, t("Aprobar"), "mc-ok", function (b) { b.disabled = true; A.colaDecidir(q.id, true).then(function (r) { if (!r || !r.ok) { b.disabled = false; error(r); } else recargar(); }); });
             boton(D_NO, t("Rechazar"), "", function (b) { b.disabled = true; A.colaDecidir(q.id, false).then(function (r) { if (!r || !r.ok) { b.disabled = false; error(r); } else recargar(); }); });
             li.classList.add("mc-pend");
-          } else boton(D_BASURA, t("Quitar"), "", function (b) { b.disabled = true; A.colaQuitar(q.id).then(function (r) { if (!r || !r.ok) { b.disabled = false; error(r); } else recargar(); }); });
-        } else if (q.estado === "pendiente") {
+          }
+        } else if (q.mia) {
           boton(D_BASURA, t("Quitar"), "", function (b) { b.disabled = true; A.colaQuitar(q.id).then(function (r) { if (!r || !r.ok) { b.disabled = false; error(r); } else recargar(); }); });
         }
         lista.appendChild(li);

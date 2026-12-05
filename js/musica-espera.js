@@ -4,7 +4,7 @@
   "use strict";
   if (window.MusicaEspera) return;
   var K_MUDO = "espera-mudo", K_POS = "espera-pos", K_VOL = "espera-vol";
-  var esCola = false, nombreActual = "", jugadas = {}, cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
+  var prioActual = false, hayTimer = false, nombreActual = "", jugadas = {}, cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -13,44 +13,45 @@
   function ssSet(v) { try { v.ts = Date.now(); localStorage.setItem(K_POS, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
 
   function vol() { var v = parseFloat(lsGet(K_VOL)); return isFinite(v) ? Math.min(1, Math.max(0, v)) : .8; }
-  function colaPend() { return cfg && cfg.cola ? cfg.cola.filter(function (q) { return !jugadas[q.id]; }) : []; }
+  // Pistas recién aprobadas desde la cola: suenan una vez, tras la canción actual (o ya, si no suena ninguna)
+  function colaPend() { return cfg && cfg.pistas ? cfg.pistas.filter(function (q) { return q.prioridad && !jugadas[q.id]; }) : []; }
   function pista() { return cfg && cfg.pistas ? cfg.pistas.filter(function (p) { return p.id === pistaId; })[0] : null; }
 
   function estado(c, hay) {
     cfg = c;
-    var debe = !!(hay && c && c.activa && c.pistas && c.pistas.length);
+    hayTimer = !!hay; var prio = !!(c && c.pistas && c.pistas.some(function (q) { return q.prioridad && !jugadas[q.id]; }));
+    var debe = !!((hay || prio) && c && c.activa && c.pistas && c.pistas.length);
     if (debe && !activo) arrancar();
     else if (!debe && activo) detener();
-    else if (debe && activo && audio && !esCola && !pista()) siguiente();      // la pista que sonaba ya no está en la lista
+    else if (debe && activo && audio && !pista()) siguiente();      // la pista que sonaba ya no está en la lista
     else if (debe && activo && audio) {
       var b = enBucle();
-      if (!esCola && b && b !== pistaId) cargar(b, 0); else audio.loop = !esCola && unaSola() && !colaPend().length;
+      if (hayTimer && b && b !== pistaId && !prioActual) cargar(b, 0); else audio.loop = hayTimer && unaSola() && !colaPend().length;
     }
   }
 
   function arrancar() {
     activo = true;
-    var g = ssGet(), p = g && cfg.pistas.filter(function (x) { return x.id === g.id; })[0];
-    var qg = g && !p && colaPend().filter(function (x) { return x.id === g.id; })[0];
-    if (p && cfg.bucle && cfg.bucle !== p.id && cfg.pistas.some(function (x) { return x.id === cfg.bucle; })) p = null;
+    var g = ssGet(), p = g && cfg.pistas.filter(function (x) { return x.id === g.id; })[0], pp = colaPend();
+    var enPrio = !!(p && pp.some(function (x) { return x.id === p.id; }));
+    if (p && !enPrio && cfg.bucle && cfg.bucle !== p.id && cfg.pistas.some(function (x) { return x.id === cfg.bucle; })) p = null;
     // si venimos de otra página hace un instante, se descuenta lo que tardó en cargar
     var t0 = p ? (Number(g.t) || 0) + (Date.now() - (Number(g.ts) || Date.now()) < 20000 ? (Date.now() - Number(g.ts)) / 1000 : 0) : 0;
-    if (qg && Date.now() - (Number(g.ts) || 0) < 20000) { cargar(qg.id, (Number(g.t) || 0) + (Date.now() - Number(g.ts)) / 1000, qg.nombre); return; }
-    if (colaPend().length) { var q0 = colaPend()[0]; cargar(q0.id, 0, q0.nombre); return; }
+    if (pp.length) { cargar(enPrio ? p.id : pp[0].id, enPrio ? t0 : 0); return; }   // la recién aprobada suena primero
     cargar(p ? p.id : primera(), t0);
   }
 
-  function cargar(id, t0, nombreCola) {
-    var n = ++seq; pistaId = id; esCola = !!nombreCola;
+  function cargar(id, t0) {
+    var n = ++seq; pistaId = id; prioActual = colaPend().some(function (q) { return q.id === id; });
     if (audio) { audio.pause(); audio = null; }
-    nombreActual = nombreCola || ((pista() || {}).nombre) || "";
-    (nombreCola ? window.Auth.colaAudio(id) : window.Auth.musicaAudio(id)).then(function (r) {
+    nombreActual = (pista() || {}).nombre || "";
+    window.Auth.musicaAudio(id).then(function (r) {
       if (n !== seq || !activo) return;
       if (!r || !r.ok || typeof r.audio !== "string") { return; }
-      var a = new Audio(r.audio); a.preload = "auto"; a.volume = 0; a.muted = lsGet(K_MUDO) === "1"; a.loop = !esCola && unaSola() && !colaPend().length;
+      var a = new Audio(r.audio); a.preload = "auto"; a.volume = 0; a.muted = lsGet(K_MUDO) === "1"; a.loop = hayTimer && unaSola() && !colaPend().length && !prioActual;
       a.addEventListener("ended", function () {
         if (n !== seq) return;
-        if (esCola) { jugadas[id] = true; try { window.Auth.colaReproducida(id).then(function () { if (window.Latidos) window.Latidos.recargar(); }); } catch (e) { /* sin red */ } }
+        if (prioActual) { prioActual = false; jugadas[id] = true; try { window.Auth.colaReproducida(id).then(function () { if (window.Latidos) window.Latidos.recargar(); }); } catch (e) { /* sin red */ } }
         siguiente();
       });
       a.addEventListener("error", function () { if (n === seq && activo) setTimeout(siguiente, 1500); });
@@ -92,7 +93,8 @@
   }
   function siguiente() {
     if (!activo || !cfg || !cfg.pistas.length) return;
-    var qp = colaPend(); if (qp.length) { cargar(qp[0].id, 0, qp[0].nombre); return; }   // primero la música aprobada de la cola
+    var qp = colaPend(); if (qp.length) { cargar(qp[0].id, 0); return; }   // primero la música recién aprobada
+    if (!hayTimer) { detener(); return; }                                  // sin evento importante cerca: solo sonaba por la aprobada
     var b = enBucle(); if (b) { cargar(b, 0); return; }
     if (cfg.orden === "aleatorio" && cfg.pistas.length > 1) {
       var otras = cfg.pistas.filter(function (p) { return p.id !== pistaId; });
@@ -109,7 +111,7 @@
       raf = requestAnimationFrame(paso);
       if (!audio) return;
       var cur = audio.currentTime, p = pista(), L = window.Latidos;
-      var propio = !!(cfg && !esCola && cfg.ritmo === "personalizado" && p && p.marcas && p.marcas.length);
+      var propio = !!(cfg && cfg.ritmo === "personalizado" && p && p.marcas && p.marcas.length);
       if (L) L.externo(propio);
       if (cur < previo) previo = 0;                       // volvió al principio (bucle o salto)
       if (propio && !audio.paused && L) {
