@@ -6,7 +6,7 @@
   if (window.Latidos) return;
   var SIN_MOV = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var cv = null, cx = null, parts = [], intensidad = 0, objetivo = 0, raf = 0, ult = 0, color = [96, 205, 255], w = 0, h = 0, dpr = 1;
-  var PERIODO = 700; // ms entre latidos
+  var PERIODO = 600; // ms entre latidos
 
   function crear() {
     if (cv || SIN_MOV) return;
