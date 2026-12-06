@@ -182,4 +182,4 @@ Detalles de la cola: la propuesta puede subirse como **Anónimo** (no se muestra
 
 Los latidos del fondo solo salen en la pantalla completa de un temporizador si es un «Evento importante» a menos de 2 días; en los demás la música suena «tapada» (como detrás de una mano: filtro que quita los agudos y baja un poco el volumen). La lista de cola se actualiza sola cada pocos segundos.
 
-**Arrastrar y pegar** (`js/arrastrar.js`): en cualquier opción que pida una imagen o un audio se puede soltar el archivo encima (la zona se resalta); las imágenes también se pueden pegar del portapapeles. Se usa el campo de archivo más cercano que acepte ese tipo; con una tarjeta abierta también vale soltarlo fuera de ella.
+**Elegir imagen o audio** (`js/arrastrar.js`): al pulsar cualquier botón que pida un archivo sale una tarjeta grande con borde punteado (como la de subir vídeos de YouTube). Imágenes: «Desde este dispositivo», «Del portapapeles» (o Ctrl+V) y arrastrar y soltar. Audio: «Desde este dispositivo» y arrastrar y soltar. Además se puede soltar un archivo directamente sobre la opción sin abrir la tarjeta; con varias opciones en la página se usa la más cercana.

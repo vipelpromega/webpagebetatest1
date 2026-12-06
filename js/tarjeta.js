@@ -30,6 +30,7 @@
     };
     function tecla(e) {
       if (pila[pila.length - 1] !== marca) return;
+      if (document.querySelector(".sel-fondo")) return;   // la tarjeta de elegir archivo, encima, atiende Esc y Tab
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrar(); }
       else if (e.key === "Tab") {
         const f = [...tarjeta.querySelectorAll("input,button,select,textarea")].filter((x) => !x.disabled && x.offsetParent !== null);
