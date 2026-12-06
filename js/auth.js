@@ -495,6 +495,11 @@
     muchas_opciones: "Puedes añadir hasta 10 opciones.",
     titulo_vacio: "Escribe un título.",
     titulo_largo: "El título es demasiado largo (máx. 80 caracteres).",
+    descripcion_larga: "La descripción es demasiado larga (máx. 1000 caracteres).",
+    categoria: "Elige una categoría válida.",
+    etapas: "Alguna etapa no es válida (nombre de hasta 40 caracteres, progreso de 0 a 100 e icono válido; máx. 20 etapas).",
+    limite_proyectos: "Se alcanzó el máximo de proyectos (50). Borra alguno antes de crear otro.",
+    titulo_largo: "El título es demasiado largo (máx. 80 caracteres).",
     demasiados: "Has enviado demasiados mensajes seguidos. Espera un minuto.",
     cumple: "La fecha de cumpleaños no es válida.",
     enlace_youtube: "El enlace de YouTube no es válido (debe ser de youtube.com o youtu.be).",
@@ -602,6 +607,10 @@
   function encuestaSinVotar() { return conSesion("encuesta_sin_votar", {}); }
   function ultimoAnuncio() { return rpc("ultimo_anuncio", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); }
   // Eventos → Temporizadores (los crean fundadores y @yauyo; los ven todas las cuentas)
+  function listarProyectos() { return conSesion("listar_proyectos", {}); }
+  function crearProyecto(titulo, descripcion, categoria, etapas) { return conSesion("crear_proyecto", { p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [] }); }
+  function editarProyecto(id, titulo, descripcion, categoria, etapas) { return conSesion("editar_proyecto", { p_id: id, p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [] }); }
+  function borrarProyecto(id) { return conSesion("borrar_proyecto", { p_id: id }); }
   function listarTemporizadores() { return conSesion("listar_temporizadores", {}); }
   function obtenerTemporizador(id) { return conSesion("obtener_temporizador", { p_id: id }); }
   function crearTemporizador(nombre, fin, descripcion, imagenes) { return conSesion("crear_temporizador", { p_nombre: nombre, p_fin: fin, p_descripcion: descripcion || "", p_imagenes: imagenes || [] }); }
@@ -864,6 +873,7 @@
     votarEncuesta: votarEncuesta,
     retirarEncuesta: retirarEncuesta,
     encuestaSinVotar: encuestaSinVotar,
+    listarProyectos: listarProyectos, crearProyecto: crearProyecto, editarProyecto: editarProyecto, borrarProyecto: borrarProyecto,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
     crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes,
     musicaObtener: musicaObtener, musicaConfig: musicaConfig, colaListar: colaListar, colaAgregar: colaAgregar, colaDecidir: colaDecidir, colaQuitar: colaQuitar, colaAudio: colaAudio, colaReproducida: colaReproducida, musicaReproduccion: musicaReproduccion, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,

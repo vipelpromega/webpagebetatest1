@@ -1,0 +1,217 @@
+// Eventos → Proyectos: lista de proyectos con categoría y etapas (nombre, progreso e icono).
+// Los ve cualquier cuenta; solo fundadores y @yauyo crean, editan o borran.
+(function () {
+  "use strict";
+  var A = window.Auth, vista = document.getElementById("vista-proyectos");
+  if (!A || !vista) return;
+  var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+  var SVG = "http://www.w3.org/2000/svg";
+  function svg(d, cls) { var s = document.createElementNS(SVG, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); if (cls) s.setAttribute("class", cls); d.split("|").forEach(function (x) { var p = document.createElementNS(SVG, "path"); p.setAttribute("d", x); s.appendChild(p); }); return s; }
+
+  var RE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var RE_ICO = /^data:image\/(x-icon|vnd\.microsoft\.icon|png);base64,[A-Za-z0-9+\/=]+$/;
+  var CATS = { completado: "Completado", en_proceso: "En proceso", pendiente: "Pendiente", en_pausa: "En pausa" };
+  // Iconos de ejemplo para las etapas (la clave se guarda en la base de datos)
+  var ICONOS = {
+    lista: "M8 6h12M8 12h12M8 18h12|M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+    codigo: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+    diseno: "M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.4-1-1.6-1-2.7 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z|M7.5 11h.01M10 7.5h.01M14.5 7.5h.01",
+    prueba: "M9 3h6M10 3v6l-5.5 9.5A1.5 1.5 0 0 0 5.8 21h12.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3|M7.5 15h9",
+    cohete: "M5 15c-1.5 1.2-2 4-2 6 2 0 4.8-.5 6-2|M14 4c3-1.5 6-1 7-1 0 1 .5 4-1 7l-6 6-5-5z|M15 9h.01",
+    bandera: "M5 21V4M5 4h11l-2 4 2 4H5",
+    engranaje: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+    nube: "M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5 4 4 0 0 1 17.5 18z",
+    bug: "M9 7V6a3 3 0 0 1 6 0v1M6 13H3M21 13h-3M6 8L4 6M18 8l2-2M6 18l-2 2M18 18l2 2|M8 9h8v6a4 4 0 0 1-8 0z|M12 9v10",
+    libro: "M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z|M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5",
+    estrella: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
+    candado: "M6 11h12v9H6z|M8.5 11V8a3.5 3.5 0 0 1 7 0v3"
+  };
+  var CLAVES = Object.keys(ICONOS);
+  var NOMBRES_ICONO = { lista: "Lista", codigo: "Código", diseno: "Diseño", prueba: "Pruebas", cohete: "Lanzamiento", bandera: "Hito", engranaje: "Ajustes", nube: "Nube", bug: "Errores", libro: "Documentación", estrella: "Destacado", candado: "Seguridad" };
+  function iconoNodo(ico, cls) {
+    if (typeof ico === "string" && RE_ICO.test(ico)) { var im = el("img", cls || "pj-ico-img"); im.src = ico; im.alt = ""; im.width = 20; im.height = 20; return im; }
+    var d = ICONOS[ico] ? ico : "lista"; return svg(ICONOS[d], cls || "pj-ico");
+  }
+
+  var items = [], puedeCrear = false, filtro = "todos", huella = "", cargando = false;
+
+  // ---------- Lista ----------
+  function media(et) { if (!et.length) return null; return Math.round(et.reduce(function (a, e) { return a + (Number(e.progreso) || 0); }, 0) / et.length); }
+  function barra(p, cat) { var b = el("div", "pj-barra pj-" + cat); b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(p)); var i = el("span"); i.style.width = p + "%"; b.appendChild(i); return b; }
+
+  function tarjeta(pr) {
+    var cat = CATS[pr.categoria] ? pr.categoria : "pendiente";
+    var c = el("article", "pj-card");
+    var cab = el("div", "pj-cab");
+    cab.appendChild(el("h3", "pj-titulo", pr.titulo));
+    var chip = el("span", "pj-chip pj-" + cat, t(CATS[cat])); cab.appendChild(chip);
+    if (puedeCrear) {
+      var acc = el("div", "pj-acc");
+      var ed = el("button", "panel-icono pj-btn"); ed.type = "button"; ed.setAttribute("aria-label", t("Editar")); ed.title = t("Editar"); ed.appendChild(svg("M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z|M14 6l4 4"));
+      ed.addEventListener("click", function () { abrirEditor(pr); });
+      var bo = el("button", "panel-icono pj-btn"); bo.type = "button"; bo.setAttribute("aria-label", t("Eliminar")); bo.title = t("Eliminar"); bo.appendChild(svg("M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"));
+      var seguro = false, tm = null;
+      bo.addEventListener("click", function () {
+        if (!seguro) { seguro = true; bo.classList.add("pj-seguro"); bo.title = t("Pulsa otra vez para eliminar"); tm = setTimeout(function () { seguro = false; bo.classList.remove("pj-seguro"); bo.title = t("Eliminar"); }, 3500); return; }
+        clearTimeout(tm); bo.disabled = true;
+        A.borrarProyecto(pr.id).then(function (r) { if (!r || !r.ok) { bo.disabled = false; aviso(r); } else cargar(true); }, function () { bo.disabled = false; });
+      });
+      acc.append(ed, bo); cab.appendChild(acc);
+    }
+    c.appendChild(cab);
+    if (pr.descripcion) c.appendChild(el("p", "pj-desc", pr.descripcion));
+    var m = media(pr.etapas || []);
+    if (m !== null) {
+      var g = el("div", "pj-global"); g.append(el("span", "pj-g-t", t("Progreso")), el("span", "pj-g-n", m + "%")); c.append(g, barra(m, cat));
+      var ul = el("ul", "pj-etapas");
+      pr.etapas.forEach(function (e) {
+        var li = el("li", "pj-etapa"), ic = el("span", "pj-et-ico"); ic.appendChild(iconoNodo(e.icono));
+        var tx = el("div", "pj-et-tx"), l1 = el("div", "pj-et-fila");
+        l1.append(el("span", "pj-et-n", e.nombre), el("span", "pj-et-p", (Number(e.progreso) || 0) + "%"));
+        tx.append(l1, barra(Number(e.progreso) || 0, Number(e.progreso) >= 100 ? "completado" : cat));
+        li.append(ic, tx); ul.appendChild(li);
+      });
+      c.appendChild(ul);
+    }
+    return c;
+  }
+
+  function pintar() {
+    var lista = $("pj-lista"); lista.replaceChildren();
+    var vis = items.filter(function (p) { return filtro === "todos" || p.categoria === filtro; });
+    vis.forEach(function (p) { lista.appendChild(tarjeta(p)); });
+    var vacio = $("pj-vacio"); vacio.hidden = vis.length > 0;
+    vacio.textContent = items.length && !vis.length ? t("No hay proyectos en esta categoría.") : t("Todavía no hay proyectos.");
+  }
+  function aviso(r) { A.toast({ icono: A.iconos.reloj, tipo: "aviso", ms: 4500, texto: A.textoError(r && r.error) }); }
+
+  function cargar(forzar) {
+    if (cargando) return Promise.resolve(); cargando = true;
+    return A.listarProyectos().then(function (r) {
+      cargando = false;
+      if (!r || !r.ok) { if (forzar) aviso(r); return; }
+      puedeCrear = !!r.puede_crear; $("pj-nuevo").hidden = !puedeCrear;
+      var nuevos = (r.items || []).filter(function (x) { return x && RE_ID.test(x.id); });
+      var h = JSON.stringify([puedeCrear, nuevos]);
+      if (h !== huella) { huella = h; items = nuevos; pintar(); }
+    }, function () { cargando = false; });
+  }
+
+  $("pj-filtros").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button[data-cat]"); if (!b) return;
+    filtro = b.getAttribute("data-cat");
+    Array.prototype.forEach.call($("pj-filtros").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    pintar();
+  });
+  $("pj-nuevo").addEventListener("click", function () { abrirEditor(null); });
+
+  // ---------- Crear / editar ----------
+  function abrirEditor(edit) {
+    var etapas = (edit && edit.etapas ? edit.etapas : []).map(function (e) { return { nombre: e.nombre, progreso: Number(e.progreso) || 0, icono: e.icono }; });
+    var categoria = edit && CATS[edit.categoria] ? edit.categoria : "pendiente";
+    var f = el("form", "tarjeta-form pj-form"); f.noValidate = true; f.autocomplete = "off";
+    function campo(etq, nodo, id) { var l = el("label", "f-label", t(etq)); if (id) l.htmlFor = id; f.append(l, nodo); }
+
+    var titulo = el("input", "f-input"); titulo.id = "pj-f-titulo"; titulo.maxLength = 80; titulo.placeholder = t("Ej.: Rediseño de la web");
+    var caja = el("div", "f-box"); caja.appendChild(titulo); campo("Título", caja, "pj-f-titulo");
+    var desc = el("textarea", "tarjeta-area"); desc.id = "pj-f-desc"; desc.rows = 3; desc.maxLength = 1000; campo("Descripción", desc, "pj-f-desc");
+    var cont = el("div", "tarjeta-cont"); f.appendChild(cont);
+    function pc() { cont.textContent = desc.value.length + " / 1000"; } desc.addEventListener("input", pc);
+
+    f.appendChild(el("div", "f-label", t("Categoría")));
+    var seg = el("div", "me-seg pj-cat"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", t("Categoría"));
+    ["en_proceso", "pendiente", "en_pausa", "completado"].forEach(function (k) {
+      var b = el("button", "", t(CATS[k])); b.type = "button"; b.setAttribute("data-cat", k); b.setAttribute("aria-pressed", String(k === categoria));
+      b.addEventListener("click", function () { categoria = k; Array.prototype.forEach.call(seg.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); }); });
+      seg.appendChild(b);
+    });
+    f.appendChild(seg);
+
+    f.appendChild(el("div", "f-label", t("Etapas")));
+    var lista = el("div", "pj-ed-lista"); f.appendChild(lista);
+    var add = el("button", "btn secondary pj-add"); add.type = "button"; add.append(svg("M12 5v14M5 12h14"), el("span", "", t("Añadir etapa"))); f.appendChild(add);
+    var archivo = el("input"); archivo.type = "file"; archivo.accept = ".ico,image/x-icon,image/vnd.microsoft.icon,image/png"; archivo.className = "sr-only"; archivo.tabIndex = -1; archivo.setAttribute("aria-hidden", "true"); f.appendChild(archivo);
+    var destinoIco = null;
+    archivo.addEventListener("change", function () {
+      var fl = archivo.files && archivo.files[0]; archivo.value = ""; var e = destinoIco; destinoIco = null; if (!fl || !e) return;
+      var okTipo = /^image\/(x-icon|vnd\.microsoft\.icon|png)$/.test(fl.type) || /\.(ico|png)$/i.test(fl.name);
+      if (!okTipo) { error.textContent = t("Ese archivo no es un icono válido (usa ICO o PNG)."); return; }
+      if (fl.size > 100 * 1024) { error.textContent = t("El icono es demasiado grande (máx. 100 KB)."); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var d = String(fr.result), tipo = /\.ico$/i.test(fl.name) ? "image/x-icon" : (fl.type === "image/vnd.microsoft.icon" ? "image/vnd.microsoft.icon" : fl.type || "image/png");
+        d = d.replace(/^data:[^;,]*/, "data:" + tipo);
+        if (!RE_ICO.test(d)) { error.textContent = t("Ese archivo no es un icono válido (usa ICO o PNG)."); return; }
+        error.textContent = ""; e.icono = d; pintaEtapas();
+      };
+      fr.onerror = function () { error.textContent = t("Ese archivo no es un icono válido (usa ICO o PNG)."); };
+      fr.readAsDataURL(fl);
+    });
+
+    var abiertoPicker = null;   // índice de la etapa cuyo selector de icono está abierto
+    function pintaEtapas() {
+      lista.replaceChildren(); add.disabled = etapas.length >= 20;
+      if (!etapas.length) lista.appendChild(el("p", "nota pj-ed-vacio", t("Sin etapas todavía. Añade las que quieras: nombre, progreso e icono.")));
+      etapas.forEach(function (e, i) {
+        var fila = el("div", "pj-ed-et");
+        var ib = el("button", "pj-ed-ico"); ib.type = "button"; ib.setAttribute("aria-label", t("Elegir icono")); ib.title = t("Elegir icono"); ib.setAttribute("aria-expanded", String(abiertoPicker === i)); ib.appendChild(iconoNodo(e.icono));
+        ib.addEventListener("click", function () { abiertoPicker = abiertoPicker === i ? null : i; pintaEtapas(); });
+        var nom = el("input", "f-input pj-ed-nom"); nom.maxLength = 40; nom.value = e.nombre; nom.placeholder = t("Nombre de la etapa"); nom.setAttribute("aria-label", t("Nombre de la etapa"));
+        nom.addEventListener("input", function () { e.nombre = nom.value; });
+        var pr = el("div", "pj-ed-prog");
+        var rg = el("input", "pj-rango"); rg.type = "range"; rg.min = "0"; rg.max = "100"; rg.step = "5"; rg.value = String(e.progreso); rg.setAttribute("aria-label", t("Progreso"));
+        var num = el("span", "pj-ed-pct", e.progreso + "%"); rg.style.setProperty("--v", e.progreso + "%");
+        rg.addEventListener("input", function () { e.progreso = Number(rg.value); num.textContent = e.progreso + "%"; rg.style.setProperty("--v", e.progreso + "%"); });
+        pr.append(rg, num);
+        var del = el("button", "panel-icono pj-ed-del"); del.type = "button"; del.setAttribute("aria-label", t("Quitar etapa")); del.title = t("Quitar etapa"); del.appendChild(svg("M6 6l12 12M18 6L6 18"));
+        del.addEventListener("click", function () { etapas.splice(i, 1); abiertoPicker = null; pintaEtapas(); });
+        fila.append(ib, nom, pr, del); lista.appendChild(fila);
+        if (abiertoPicker === i) {
+          var pk = el("div", "pj-picker"); pk.setAttribute("role", "group"); pk.setAttribute("aria-label", t("Iconos de ejemplo"));
+          CLAVES.forEach(function (k) {
+            var b = el("button", "pj-pick"); b.type = "button"; b.title = t(NOMBRES_ICONO[k]); b.setAttribute("aria-label", t(NOMBRES_ICONO[k])); b.setAttribute("aria-pressed", String(e.icono === k)); b.appendChild(svg(ICONOS[k]));
+            b.addEventListener("click", function () { e.icono = k; abiertoPicker = null; pintaEtapas(); });
+            pk.appendChild(b);
+          });
+          var up = el("button", "btn secondary pj-subir"); up.type = "button"; up.appendChild(svg("M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14")); up.appendChild(el("span", "", t("Subir un icono (.ico)")));
+          up.addEventListener("click", function () { destinoIco = e; abiertoPicker = null; archivo.click(); });
+          pk.appendChild(up); lista.appendChild(pk);
+        }
+      });
+    }
+    add.addEventListener("click", function () { if (etapas.length >= 20) return; etapas.push({ nombre: "", progreso: 0, icono: CLAVES[Math.min(etapas.length, CLAVES.length - 1) % CLAVES.length] }); abiertoPicker = null; pintaEtapas(); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins.length) ins[ins.length - 1].focus(); });
+
+    var error = el("p", "f-error"); error.setAttribute("role", "alert");
+    var ok = el("button", "btn", t(edit ? "Guardar" : "Crear")); ok.type = "submit";
+    var no = el("button", "btn secondary", t("Cancelar")); no.type = "button";
+    var fila = el("div", "clave-botones"); fila.append(no, ok); f.append(error, fila);
+
+    if (edit) { titulo.value = edit.titulo; desc.value = edit.descripcion || ""; }
+    pc(); pintaEtapas();
+    var tj = window.Tarjeta.abrir(edit ? "Editar proyecto" : "Nuevo proyecto", f, titulo);
+    tj.nodo.classList.add("pj-tarjeta");
+    no.addEventListener("click", tj.cerrar);
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault(); error.textContent = "";
+      var ti = titulo.value.trim();
+      if (!ti) { error.textContent = A.textoError("titulo_vacio"); titulo.focus(); return; }
+      for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
+      var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono }; });
+      ok.disabled = true;
+      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos) : A.crearProyecto(ti, desc.value.trim(), categoria, datos)).then(function (r) {
+        ok.disabled = false;
+        if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
+        tj.cerrar(); huella = ""; cargar(true);
+      }, function () { ok.disabled = false; error.textContent = t("Ocurrió un error. Inténtalo de nuevo."); });
+    });
+  }
+
+  // ---------- Cuándo cargar ----------
+  function visible() { return !vista.hidden; }
+  function alMostrar() { if (visible()) cargar(true); }
+  window.addEventListener("hashchange", function () { setTimeout(alMostrar, 0); });
+  setInterval(function () { if (visible() && !document.hidden && !document.querySelector(".tarjeta-fondo")) cargar(false); }, 15000);
+  alMostrar();
+})();

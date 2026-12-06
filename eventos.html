@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/tarjeta.css">
   <link rel="stylesheet" href="css/fondos.css">
   <link rel="stylesheet" href="css/temporizadores.css">
+  <link rel="stylesheet" href="css/proyectos.css">
   <link rel="stylesheet" href="css/latidos.css">
 </head>
 <body class="eventos-ancho" data-acceso="miembro">
@@ -107,9 +108,23 @@
         <p class="nota">Todavía no hay eventos.</p>
       </section>
 
-      <section class="card vista" id="vista-proyectos" aria-label="Proyectos" hidden>
-        <h2>Proyectos</h2>
-        <p class="nota">Todavía no hay proyectos.</p>
+      <section class="vista" id="vista-proyectos" aria-label="Proyectos" hidden>
+        <div class="tz-barra">
+          <div class="pj-filtros me-seg" id="pj-filtros" role="group" aria-label="Filtrar por categoría">
+            <button type="button" data-cat="todos" aria-pressed="true">Todos</button>
+            <button type="button" data-cat="en_proceso" aria-pressed="false">En proceso</button>
+            <button type="button" data-cat="pendiente" aria-pressed="false">Pendiente</button>
+            <button type="button" data-cat="en_pausa" aria-pressed="false">En pausa</button>
+            <button type="button" data-cat="completado" aria-pressed="false">Completado</button>
+          </div>
+          <div class="tz-acciones">
+            <button type="button" class="panel-icono tz-nuevo" id="pj-nuevo" hidden aria-label="Crear proyecto" data-tooltip="Crear proyecto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="pj-lista" id="pj-lista" aria-live="polite"></div>
+        <p class="nota pj-vacio" id="pj-vacio" hidden>Todavía no hay proyectos.</p>
       </section>
     </main>
   </div>
@@ -159,6 +174,7 @@
   <script src="js/musica-admin.js"></script>
   <script src="js/musica-cola.js"></script>
   <script src="js/temporizadores.js"></script>
+  <script src="js/proyectos.js"></script>
   <script src="js/preferencias.js"></script>
 </body>
 </html>

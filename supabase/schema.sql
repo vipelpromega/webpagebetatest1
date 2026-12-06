@@ -3730,3 +3730,116 @@ grant execute on function public.admin_consola(text)               to authentica
 --  Se guarda cifrada con bcrypt (nadie, ni tú, puede leerla después). Para cambiarla,
 --  ejecuta lo mismo con otro texto. Después borra esa consulta del historial del editor.
 -- ---------------------------------------------------------------------
+
+
+-- =====================================================================
+--  PROYECTOS (Eventos → Proyectos)
+--  Los ve cualquier cuenta con sesión; solo fundadores y @yauyo (privado.puede_eventos) crean, editan o borran.
+--  Cada proyecto: título, descripción, categoría y etapas (nombre, progreso 0-100 e icono: de ejemplo o un .ico).
+-- =====================================================================
+create table if not exists public.proyectos (
+  id          uuid primary key default gen_random_uuid(),
+  titulo      text not null check (char_length(titulo) between 1 and 80),
+  descripcion text not null default '' check (char_length(descripcion) <= 1000),
+  categoria   text not null check (categoria in ('completado', 'en_proceso', 'pendiente', 'en_pausa')),
+  etapas      jsonb not null default '[]'::jsonb,
+  creado      timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+);
+alter table public.proyectos enable row level security;
+revoke all on table public.proyectos from public, anon, authenticated;
+
+-- Limpia y valida las etapas: devuelve null si algo no es válido
+create or replace function privado.limpiar_etapas(p jsonb)
+returns jsonb language plpgsql immutable set search_path = '' as $$
+declare e jsonb; out jsonb := '[]'::jsonb; nom text; prog numeric; ico text;
+begin
+  if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 20 then return null; end if;
+  for e in select * from jsonb_array_elements(p) loop
+    if jsonb_typeof(e) <> 'object' then return null; end if;
+    if jsonb_typeof(e->'nombre') <> 'string' or jsonb_typeof(e->'progreso') <> 'number' then return null; end if;
+    nom := btrim(regexp_replace(e->>'nombre', '[\x00-\x1F\x7F]', ' ', 'g'));
+    if nom = '' or char_length(nom) > 40 then return null; end if;
+    prog := (e->>'progreso')::numeric;
+    if prog < 0 or prog > 100 then return null; end if;
+    ico := case when jsonb_typeof(e->'icono') = 'string' then e->>'icono' else 'lista' end;
+    if ico !~ '^[a-z]{1,12}$' and not (
+         char_length(ico) <= 150000
+         and left(ico, 60) ~ '^data:image/(x-icon|vnd\.microsoft\.icon|png);base64,'
+         and substr(ico, position(',' in ico) + 1) !~ '[^A-Za-z0-9+/=]') then
+      return null;
+    end if;
+    out := out || jsonb_build_array(jsonb_build_object('nombre', nom, 'progreso', round(prog), 'icono', ico));
+  end loop;
+  return out;
+end $$;
+
+create or replace function public.listar_proyectos(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', p.id, 'titulo', p.titulo, 'descripcion', p.descripcion, 'categoria', p.categoria, 'etapas', p.etapas, 'actualizado', p.actualizado)
+                     order by p.creado desc) from public.proyectos p), '[]'::jsonb));
+end $$;
+
+create or replace function public.crear_proyecto(p_token text, p_titulo text, p_descripcion text, p_categoria text, p_etapas jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text; d text; et jsonb; n uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  t := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if t = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(t) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  d := btrim(coalesce(p_descripcion, ''));
+  if char_length(d) > 1000 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
+  if p_categoria is null or p_categoria not in ('completado', 'en_proceso', 'pendiente', 'en_pausa') then return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
+  et := privado.limpiar_etapas(coalesce(p_etapas, '[]'::jsonb));
+  if et is null then return jsonb_build_object('ok', false, 'error', 'etapas'); end if;
+  if (select count(*) from public.proyectos) >= 50 then return jsonb_build_object('ok', false, 'error', 'limite_proyectos'); end if;
+  insert into public.proyectos (titulo, descripcion, categoria, etapas) values (t, d, p_categoria, et) returning id into n;
+  return jsonb_build_object('ok', true, 'id', n);
+end $$;
+
+create or replace function public.editar_proyecto(p_token text, p_id uuid, p_titulo text, p_descripcion text, p_categoria text, p_etapas jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text; d text; et jsonb; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  t := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if t = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(t) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  d := btrim(coalesce(p_descripcion, ''));
+  if char_length(d) > 1000 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
+  if p_categoria is null or p_categoria not in ('completado', 'en_proceso', 'pendiente', 'en_pausa') then return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
+  et := privado.limpiar_etapas(coalesce(p_etapas, '[]'::jsonb));
+  if et is null then return jsonb_build_object('ok', false, 'error', 'etapas'); end if;
+  update public.proyectos set titulo = t, descripcion = d, categoria = p_categoria, etapas = et, actualizado = now() where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.borrar_proyecto(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.proyectos where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb),
+  public.editar_proyecto(text, uuid, text, text, text, jsonb), public.borrar_proyecto(text, uuid) from public, anon, authenticated;
+grant execute on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb),
+  public.editar_proyecto(text, uuid, text, text, text, jsonb), public.borrar_proyecto(text, uuid) to anon, authenticated;

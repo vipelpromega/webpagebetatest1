@@ -53,7 +53,7 @@
 
   function entregar(res, archivos) {
     var input = res.input, dt;
-    var buenos = archivos.filter(function (f) { return acepta(input, f.type, f.name) || (!f.type && /\.(mp3|m4a|ogg|wav|png|jpe?g|webp)$/i.test(f.name) && acepta(input, "", f.name)); });
+    var buenos = archivos.filter(function (f) { return acepta(input, f.type, f.name) || (!f.type && /\.(mp3|m4a|ogg|wav|png|jpe?g|webp|ico)$/i.test(f.name) && acepta(input, "", f.name)); });
     if (!buenos.length) return false;
     try { dt = new DataTransfer(); (input.multiple ? buenos : buenos.slice(0, 1)).forEach(function (f) { dt.items.add(f); }); input.files = dt.files; } catch (e) { return false; }
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -107,7 +107,7 @@
     var cerrar = el("button", "sel-x", ICO.x); cerrar.type = "button"; cerrar.setAttribute("aria-label", t("Cerrar")); cab.appendChild(cerrar);
     var zona = el("div", "sel-zona"); zona.tabIndex = 0;
     var ic = el("div", "sel-ico", ICO.sub), t1 = el("p", "sel-t1"), t2 = el("p", "sel-t2");
-    t1.textContent = t("Arrastra y suelta aquí"); t2.textContent = t(imagen ? "PNG, JPG o WebP" : "MP3, M4A, OGG o WAV");
+    t1.textContent = t("Arrastra y suelta aquí"); t2.textContent = t(acc.indexOf(".ico") >= 0 ? "ICO o PNG, hasta 100 KB" : imagen ? "PNG, JPG o WebP" : "MP3, M4A, OGG o WAV");
     zona.append(ic, t1, t2);
     var ops = el("div", "sel-ops");
     var dev = el("button", "sel-op", ICO.dev); dev.type = "button"; var dt = el("span"); dt.textContent = t("Desde este dispositivo"); dev.appendChild(dt);
@@ -127,7 +127,7 @@
       archivos = Array.prototype.slice.call(archivos || []);
       if (!archivos.length) return;
       if (entregar({ input: input }, archivos)) cerrarTodo();
-      else { aviso.textContent = t(imagen ? "Ese archivo no es una imagen válida (usa PNG, JPG o WebP)." : "Ese archivo no es un audio válido (usa MP3, M4A, OGG o WAV)."); aviso.className = "sel-aviso error"; }
+      else { aviso.textContent = t(imagen ? (acc.indexOf(".ico") >= 0 ? "Ese archivo no es un icono válido (usa ICO o PNG)." : "Ese archivo no es una imagen válida (usa PNG, JPG o WebP).") : "Ese archivo no es un audio válido (usa MP3, M4A, OGG o WAV)."); aviso.className = "sel-aviso error"; }
     }
     function tecla(e) { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); cerrarTodo(); } }
     function pegado(e) {
