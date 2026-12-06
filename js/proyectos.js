@@ -90,17 +90,16 @@
     var m = media(pr.etapas || []);
     if (m !== null) {
       var g = el("div", "pj-global"); g.append(el("span", "pj-g-t", t("Progreso")), el("span", "pj-g-n", m + "%")); c.append(g, barra(m, cat));
-      var ul = el("ul", "pj-etapas");
-      pr.etapas.forEach(function (e) {
-        var li = el("li", "pj-etapa"), ic = el("span", "pj-et-ico"); ic.appendChild(iconoNodo(e.icono));
-        var tx = el("div", "pj-et-tx"), l1 = el("div", "pj-et-fila");
-        var ce = catEtapa(e), pe = el("span", "pj-et-p");
-        pe.append(estadoIcono(ce, e.progreso, "pj-est-sm pj-" + ce), document.createTextNode((Number(e.progreso) || 0) + "%")); pe.title = t(CATS[ce]);
-        l1.append(el("span", "pj-et-n", e.nombre), pe);
-        tx.append(l1, barra(Number(e.progreso) || 0, ce));
-        li.append(ic, tx); ul.appendChild(li);
+      // En la lista solo se ve la etapa actual: las que están «En proceso», con su categoría pegada a la derecha
+      var act = (pr.etapas || []).filter(function (e) { return catEtapa(e) === "en_proceso"; });
+      var ea = el("div", "pj-actual"); ea.appendChild(el("span", "pj-act-t", t("Etapa actual:")));
+      if (!act.length) ea.appendChild(el("span", "pj-act-ninguna", t("Ninguna en proceso")));
+      act.forEach(function (e) {
+        var fila = el("div", "pj-act-fila"); fila.appendChild(el("span", "pj-act-n", e.nombre));
+        var cc = el("span", "pj-act-cat pj-t-en_proceso"); cc.append(estadoIcono("en_proceso", e.progreso, "pj-est-sm pj-en_proceso"), document.createTextNode(t(CATS.en_proceso)));
+        fila.appendChild(cc); ea.appendChild(fila);
       });
-      c.appendChild(ul);
+      c.appendChild(ea);
     }
     return c;
   }
@@ -145,8 +144,12 @@
     d.appendChild(barra(prog, cat));
     d.appendChild(el("h3", "pj-det-h", t("Descripción")));
     d.appendChild(el("p", "pj-det-desc" + (pr.descripcion ? "" : " nota"), pr.descripcion || t("Sin descripción.")));
-    d.appendChild(el("h3", "pj-det-h", t("Etapas") + " (" + (pr.etapas || []).length + ")"));
-    if (!(pr.etapas || []).length) d.appendChild(el("p", "nota", t("Este proyecto no tiene etapas.")));
+    var desp = el("button", "pj-desp"); desp.type = "button"; desp.setAttribute("aria-expanded", "false");
+    desp.append(el("span", "pj-det-h", t("Etapas") + " (" + (pr.etapas || []).length + ")"), svg("M6 9l6 6 6-6", "pj-flecha"));
+    var caja = el("div", "pj-colapsable"), interior = el("div", "pj-colapsable-in"); caja.appendChild(interior);
+    desp.addEventListener("click", function () { var a = caja.classList.toggle("abierto"); desp.setAttribute("aria-expanded", String(a)); });
+    d.append(desp, caja);
+    if (!(pr.etapas || []).length) interior.appendChild(el("p", "nota", t("Este proyecto no tiene etapas.")));
     var ul = el("ul", "pj-etapas pj-det-et");
     (pr.etapas || []).forEach(function (e) {
       var ce = catEtapa(e), li = el("li", "pj-etapa"), ic = el("span", "pj-et-ico"); ic.appendChild(iconoNodo(e.icono));
@@ -154,7 +157,7 @@
       var est = el("span", "pj-et-p pj-t-" + ce); est.append(estadoIcono(ce, e.progreso, "pj-est-sm pj-" + ce), document.createTextNode(t(CATS[ce]) + " · " + (Number(e.progreso) || 0) + "%"));
       l1.append(el("span", "pj-et-n", e.nombre), est); x.append(l1, barra(Number(e.progreso) || 0, ce)); li.append(ic, x); ul.appendChild(li);
     });
-    d.appendChild(ul);
+    interior.appendChild(ul);
     var cerrar = el("button", "btn secondary", t("Cerrar")); cerrar.type = "button";
     var fila = el("div", "clave-botones"); fila.appendChild(cerrar);
     var editar = null;

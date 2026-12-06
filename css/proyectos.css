@@ -12,13 +12,13 @@
 .pj-btn.pj-seguro { color: #c42b1c; background: color-mix(in srgb, #c42b1c 14%, transparent); }
 .pj-chip { flex: none; padding: 2px 9px; font-size: 12px; font-weight: 500; border-radius: 999px; color: #fff; white-space: nowrap; }
 .pj-chip.pj-completado { background: #2e9d5b; } .pj-chip.pj-en_proceso { background: var(--accent-bg, var(--accent)); color: var(--on-accent, #fff); }
-.pj-chip.pj-pendiente { background: #7b7b7b; } .pj-chip.pj-en_pausa { background: #c98310; }
+.pj-chip.pj-pendiente { background: #d13438; } .pj-chip.pj-en_pausa { background: #7b7b7b; }
 .pj-desc { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .pj-global { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .pj-g-n { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .pj-barra { height: 6px; border-radius: 3px; background: var(--subtle-hover); overflow: hidden; }
-.pj-barra span { display: block; height: 100%; border-radius: 3px; transition: width .4s cubic-bezier(.2, .8, .2, 1); background: var(--accent); }
-.pj-barra.pj-completado span { background: #2e9d5b; } .pj-barra.pj-pendiente span { background: #7b7b7b; } .pj-barra.pj-en_pausa span { background: #c98310; }
+.pj-barra span { position: relative; overflow: hidden; display: block; height: 100%; border-radius: 3px; transition: width .4s cubic-bezier(.2, .8, .2, 1); background: var(--accent); }
+.pj-barra.pj-completado span { background: #2e9d5b; } .pj-barra.pj-pendiente span { background: #d13438; } .pj-barra.pj-en_pausa span { background: #7b7b7b; }
 .pj-etapas { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .pj-etapa { display: flex; align-items: center; gap: 10px; }
 .pj-et-ico, .pj-ed-ico { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--subtle-hover); color: var(--text); }
@@ -69,8 +69,8 @@
 .pj-est-chip { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; stroke-width: 2.4; }
 .pj-est-sm { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
 .pj-est-gr { width: 56px; height: 56px; stroke-width: 1.8; }
-.pj-est.pj-completado { color: #2e9d5b; } .pj-est.pj-en_proceso { color: var(--accent); } .pj-est.pj-pendiente { color: #7b7b7b; } .pj-est.pj-en_pausa { color: #c98310; }
-.pj-t-completado { color: #2e9d5b; } .pj-t-en_proceso { color: var(--accent); } .pj-t-pendiente { color: #7b7b7b; } .pj-t-en_pausa { color: #c98310; }
+.pj-est.pj-completado { color: #2e9d5b; } .pj-est.pj-en_proceso { color: var(--accent); } .pj-est.pj-pendiente { color: #d13438; } .pj-est.pj-en_pausa { color: #7b7b7b; }
+.pj-t-completado { color: #2e9d5b; } .pj-t-en_proceso { color: var(--accent); } .pj-t-pendiente { color: #d13438; } .pj-t-en_pausa { color: #7b7b7b; }
 .pj-et-p { display: inline-flex; align-items: center; white-space: nowrap; }
 .pj-chip { display: inline-flex; align-items: center; }
 .pj-clic { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
@@ -86,3 +86,27 @@
 .pj-det-h { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .pj-det-desc { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pj-det-et { margin-top: 2px; }
+
+/* brillo que recorre la barra, como la de carga de Windows */
+.pj-barra span::after { content: ""; position: absolute; inset: 0; width: 60%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); transform: translateX(-100%); animation: pj-brillo 2.1s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes pj-brillo { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { .pj-barra span::after { animation: none; display: none; } }
+/* etapa actual en la tarjeta de la lista */
+.pj-actual { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; font-size: 13px; }
+.pj-act-t { color: var(--muted); font-weight: 500; }
+.pj-act-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pj-act-n { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pj-act-cat { flex: none; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; }
+.pj-act-ninguna { color: var(--muted); font-style: italic; }
+/* etapas desplegables en la tarjeta flotante */
+.pj-desp { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 6px 4px; font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.pj-desp .pj-det-h { margin: 0; }
+.pj-desp:hover { background: var(--subtle); }
+.pj-desp:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pj-flecha { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.pj-desp[aria-expanded="true"] .pj-flecha { transform: rotate(180deg); }
+.pj-colapsable { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1); }
+.pj-colapsable.abierto { grid-template-rows: 1fr; }
+.pj-colapsable-in { overflow: hidden; min-height: 0; padding-top: 0; visibility: hidden; transition: visibility 0s .3s; }
+.pj-colapsable.abierto .pj-colapsable-in { padding-top: 8px; visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .pj-colapsable, .pj-flecha { transition: none; } }
