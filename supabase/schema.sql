@@ -3773,7 +3773,8 @@ begin
     cat := case when jsonb_typeof(e->'categoria') = 'string' then e->>'categoria'
                 when prog >= 100 then 'completado' when prog > 0 then 'en_proceso' else 'pendiente' end;
     if cat not in ('completado', 'en_proceso', 'pendiente', 'en_pausa') then return null; end if;
-    out := out || jsonb_build_array(jsonb_build_object('nombre', nom, 'progreso', round(prog), 'icono', ico, 'categoria', cat));
+    out := out || jsonb_build_array(jsonb_build_object('nombre', nom, 'progreso', round(prog), 'icono', ico, 'categoria', cat,
+                                                       'importante', coalesce(e->'importante' = 'true'::jsonb, false)));
   end loop;
   return out;
 end $$;

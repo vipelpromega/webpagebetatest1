@@ -90,13 +90,13 @@
     var m = media(pr.etapas || []);
     if (m !== null) {
       var g = el("div", "pj-global"); g.append(el("span", "pj-g-t", t("Progreso")), el("span", "pj-g-n", m + "%")); c.append(g, barra(m, cat));
-      // En la lista solo se ve la etapa actual: las que están «En proceso», con su categoría pegada a la derecha
-      var act = (pr.etapas || []).filter(function (e) { return catEtapa(e) === "en_proceso"; });
+      // En la lista solo se ven las etapas marcadas como «importantes», con su categoría pegada a la derecha
+      var act = (pr.etapas || []).filter(function (e) { return e.importante === true; });
       var ea = el("div", "pj-actual"); ea.appendChild(el("span", "pj-act-t", t("Etapa actual:")));
-      if (!act.length) ea.appendChild(el("span", "pj-act-ninguna", t("Ninguna en proceso")));
+      if (!act.length) ea.appendChild(el("span", "pj-act-ninguna", t("Ninguna etapa importante")));
       act.forEach(function (e) {
         var fila = el("div", "pj-act-fila"); fila.appendChild(el("span", "pj-act-n", e.nombre));
-        var cc = el("span", "pj-act-cat pj-t-en_proceso"); cc.append(estadoIcono("en_proceso", e.progreso, "pj-est-sm pj-en_proceso"), document.createTextNode(t(CATS.en_proceso)));
+        var ce2 = catEtapa(e), cc = el("span", "pj-act-cat pj-t-" + ce2); cc.append(estadoIcono(ce2, e.progreso, "pj-est-sm pj-" + ce2), document.createTextNode(t(CATS[ce2])));
         fila.appendChild(cc); ea.appendChild(fila);
       });
       c.appendChild(ea);
@@ -155,7 +155,8 @@
       var ce = catEtapa(e), li = el("li", "pj-etapa"), ic = el("span", "pj-et-ico"); ic.appendChild(iconoNodo(e.icono));
       var x = el("div", "pj-et-tx"), l1 = el("div", "pj-et-fila");
       var est = el("span", "pj-et-p pj-t-" + ce); est.append(estadoIcono(ce, e.progreso, "pj-est-sm pj-" + ce), document.createTextNode(t(CATS[ce]) + " · " + (Number(e.progreso) || 0) + "%"));
-      l1.append(el("span", "pj-et-n", e.nombre), est); x.append(l1, barra(Number(e.progreso) || 0, ce)); li.append(ic, x); ul.appendChild(li);
+      var nn = el("span", "pj-et-n", e.nombre); if (e.importante === true) { var st = svg("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z", "pj-estrella"); st.setAttribute("aria-label", t("Etapa importante")); nn.prepend(st); }
+      l1.append(nn, est); x.append(l1, barra(Number(e.progreso) || 0, ce)); li.append(ic, x); ul.appendChild(li);
     });
     interior.appendChild(ul);
     var cerrar = el("button", "btn secondary", t("Cerrar")); cerrar.type = "button";
@@ -171,7 +172,7 @@
 
   // ---------- Crear / editar ----------
   function abrirEditor(edit) {
-    var etapas = (edit && edit.etapas ? edit.etapas : []).map(function (e) { return { nombre: e.nombre, progreso: Number(e.progreso) || 0, icono: e.icono, categoria: catEtapa(e) }; });
+    var etapas = (edit && edit.etapas ? edit.etapas : []).map(function (e) { return { nombre: e.nombre, progreso: Number(e.progreso) || 0, icono: e.icono, categoria: catEtapa(e), importante: e.importante === true }; });
     var categoria = edit && CATS[edit.categoria] ? edit.categoria : "pendiente";
     var f = el("form", "tarjeta-form pj-form"); f.noValidate = true; f.autocomplete = "off";
     function campo(etq, nodo, id) { var l = el("label", "f-label", t(etq)); if (id) l.htmlFor = id; f.append(l, nodo); }
@@ -237,7 +238,10 @@
         pr.append(rg, num, el("span", "pj-ed-pcts", "%"));
         var del = el("button", "panel-icono pj-ed-del"); del.type = "button"; del.setAttribute("aria-label", t("Quitar etapa")); del.title = t("Quitar etapa"); del.appendChild(svg("M6 6l12 12M18 6L6 18"));
         del.addEventListener("click", function () { etapas.splice(i, 1); abiertoPicker = null; pintaEtapas(); });
-        var sub = el("div", "pj-ed-sub"); sub.append(sel, pr);
+        var imp = el("label", "pj-ed-imp"); var ic2 = el("input"); ic2.type = "checkbox"; ic2.checked = !!e.importante;
+        ic2.addEventListener("change", function () { e.importante = ic2.checked; });
+        imp.append(ic2, svg("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z", "pj-estrella"), el("span", "", t("Etapa importante")));
+        var sub = el("div", "pj-ed-sub"); sub.append(sel, pr, imp);
         fila.append(ib, nom, del, sub); lista.appendChild(fila);
         if (abiertoPicker === i) {
           var pk = el("div", "pj-picker"); pk.setAttribute("role", "group"); pk.setAttribute("aria-label", t("Iconos de ejemplo"));
@@ -252,7 +256,7 @@
         }
       });
     }
-    add.addEventListener("click", function () { if (etapas.length >= 20) return; etapas.push({ nombre: "", progreso: 0, icono: CLAVES[Math.min(etapas.length, CLAVES.length - 1) % CLAVES.length], categoria: "pendiente" }); abiertoPicker = null; pintaEtapas(); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins.length) ins[ins.length - 1].focus(); });
+    add.addEventListener("click", function () { if (etapas.length >= 20) return; etapas.push({ nombre: "", progreso: 0, icono: CLAVES[Math.min(etapas.length, CLAVES.length - 1) % CLAVES.length], categoria: "pendiente", importante: false }); abiertoPicker = null; pintaEtapas(); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins.length) ins[ins.length - 1].focus(); });
 
     var error = el("p", "f-error"); error.setAttribute("role", "alert");
     var ok = el("button", "btn", t(edit ? "Guardar" : "Crear")); ok.type = "submit";
@@ -269,7 +273,7 @@
       var ti = titulo.value.trim();
       if (!ti) { error.textContent = A.textoError("titulo_vacio"); titulo.focus(); return; }
       for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
-      var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria }; });
+      var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria, importante: !!e.importante }; });
       ok.disabled = true;
       (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos) : A.crearProyecto(ti, desc.value.trim(), categoria, datos)).then(function (r) {
         ok.disabled = false;
