@@ -79,6 +79,7 @@
     if (it.portada && imgValida(it.portada)) {
       var f = el("div", "tz-fondo"); var im = el("img"); ponerImagen(im, it.portada); f.appendChild(im); a.appendChild(f);
     }
+    else { var h = 0, s = String(it.id || it.nombre); for (var q = 0; q < s.length; q++) h = (h * 31 + s.charCodeAt(q)) % 6; a.classList.add("tz-grad", "tz-grad-" + h); }
     var cont = el("div", "tz-cont");
     var nombre = el("span", "tz-nombre", it.nombre);
     var reloj = el("div", "tz-reloj"); reloj.setAttribute("role", "timer");

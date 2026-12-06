@@ -269,3 +269,17 @@ body.tz-abierto::after { content: ""; position: fixed; inset: 0; z-index: 999; b
 .me-marcar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .me-marcar.toque { animation: me-toque .18s ease-out; }
 @keyframes me-toque { from { transform: scale(.94); } to { transform: none; } }
+
+/* Degradados de reserva para temporizadores sin imagen */
+.tz-grad-0 { background: linear-gradient(135deg, #0f2027, #2c5364); }
+.tz-grad-1 { background: linear-gradient(135deg, #3a1c71, #d76d77); }
+.tz-grad-2 { background: linear-gradient(135deg, #134e5e, #71b280); }
+.tz-grad-3 { background: linear-gradient(135deg, #42275a, #734b6d); }
+.tz-grad-4 { background: linear-gradient(135deg, #7b4397, #dc2430); }
+.tz-grad-5 { background: linear-gradient(135deg, #0b486b, #f56217); }
+.tz-vertical .tz-card.tz-grad-0 { background: linear-gradient(90deg, #0a0a0a 40%, #2c5364); }
+.tz-vertical .tz-card.tz-grad-1 { background: linear-gradient(90deg, #0a0a0a 40%, #d76d77); }
+.tz-vertical .tz-card.tz-grad-2 { background: linear-gradient(90deg, #0a0a0a 40%, #71b280); }
+.tz-vertical .tz-card.tz-grad-3 { background: linear-gradient(90deg, #0a0a0a 40%, #734b6d); }
+.tz-vertical .tz-card.tz-grad-4 { background: linear-gradient(90deg, #0a0a0a 40%, #dc2430); }
+.tz-vertical .tz-card.tz-grad-5 { background: linear-gradient(90deg, #0a0a0a 40%, #f56217); }

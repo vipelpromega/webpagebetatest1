@@ -114,3 +114,10 @@
 .pj-ed-imp { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; width: max-content; }
 .pj-ed-imp input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 .pj-ed-imp input:checked + .pj-estrella { fill: #e0a100; }
+
+/* Degradados en las tarjetas de proyecto según su categoría */
+.pj-card { background-image: linear-gradient(135deg, var(--pj-g1, transparent) 0%, transparent 70%); }
+.pj-g-completado { --pj-g1: color-mix(in srgb, #2e9d5b 30%, transparent); }
+.pj-g-en_proceso { --pj-g1: color-mix(in srgb, var(--accent) 30%, transparent); }
+.pj-g-pendiente { --pj-g1: color-mix(in srgb, #d13438 30%, transparent); }
+.pj-g-en_pausa { --pj-g1: color-mix(in srgb, #7b7b7b 30%, transparent); }

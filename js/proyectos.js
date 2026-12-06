@@ -64,7 +64,7 @@
 
   function tarjeta(pr) {
     var cat = CATS[pr.categoria] ? pr.categoria : "pendiente";
-    var c = el("article", "pj-card");
+    var c = el("article", "pj-card pj-g-" + cat);
     var cab = el("div", "pj-cab");
     cab.appendChild(el("h3", "pj-titulo", pr.titulo));
     var mProg = media(pr.etapas || []);
