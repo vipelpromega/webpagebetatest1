@@ -32,6 +32,23 @@
 .mc-cuenta { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .mc-lista { margin-bottom: 8px; }
 .mc-ok { color: var(--accent); border-color: var(--accent); }
+.mc-item { flex-wrap: wrap; }
+.mc-avatar { width: 32px; height: 32px; flex: none; font-size: 14px; }
+.mc-anon-av { display: grid; place-items: center; background: var(--subtle-hover); color: var(--muted); }
+.mc-anon-av svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; opacity: 1; }
+.mc-anon { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 14px; cursor: pointer; }
+.mc-anon input { width: 16px; height: 16px; accent-color: var(--accent); }
+.mc-seek { flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 2px 4px 0 42px; }
+.mc-seek[hidden] { display: none; }
+.mc-seek-t { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc-seek-in { -webkit-appearance: none; appearance: none; flex: 1; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+.mc-seek-in:focus { outline: none; }
+.mc-seek-in::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--v, 0%), var(--subtle-hover) var(--v, 0%)); }
+.mc-seek-in::-moz-range-track { height: 4px; border-radius: 2px; background: var(--subtle-hover); }
+.mc-seek-in::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.mc-seek-in::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; border: 0; background: var(--accent); }
+.mc-seek-in::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 0; background: var(--accent); }
+.mc-seek-in:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .mc-pend { border-color: var(--accent); }
 
 /* ---------- Lista ---------- */

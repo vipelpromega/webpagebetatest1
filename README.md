@@ -177,3 +177,7 @@ Reproducción: en la lista de música se elige **En orden** o **Aleatorio**, y e
 **Música en cola** (botón visible para todas las cuentas en Eventos → Temporizadores): cualquiera propone música (MP3/M4A/OGG/WAV, hasta 6 MB). La cola muestra quién propuso cada una (nombre y @usuario) y admite como máximo **5** pendientes. Un administrador (fundador o @yauyo) la escucha y la aprueba o rechaza; al aprobarla **sale de la cola y pasa a la lista de música**, y suena **una vez** después de la canción actual (o enseguida si no suena ninguna, aunque no haya un evento importante cerca); luego queda en la lista como una pista más. La de un administrador pasa directo a la lista.
 
 El panel de música es solo un icono hasta que el cursor pasa por encima (crece con animación) y tiene barra de volumen (se recuerda en el navegador).
+
+Detalles de la cola: la propuesta puede subirse como **Anónimo** (no se muestra nombre ni foto, tampoco «Propuesto por:» en el panel); cada propuesta muestra la foto y el @usuario de quien la subió, y su dueño o un administrador puede escucharla con una barra para mover el tiempo. Una música aprobada suena **una sola vez** y después se borra de la lista.
+
+Los latidos del fondo solo salen en la pantalla completa de un temporizador si ese temporizador es un «Evento importante» a menos de 2 días.

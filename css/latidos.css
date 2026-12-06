@@ -29,3 +29,6 @@ body.tz-abierto .latidos { z-index: 1000; }
 @media (prefers-reduced-motion: reduce) { .espera-panel, .espera-cuerpo { transition: none; animation: none; } }
 .espera-vol-in:focus { outline: none; }
 .espera-vol-in:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--flyout, #202024), 0 0 0 4px var(--accent, #60cdff); }
+.espera-prop { font-size: 11px; color: var(--muted, rgba(255, 255, 255, .65)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -3px; }
+.espera-prop[hidden] { display: none; }
+.espera-panel.con-prop:hover, .espera-panel.con-prop:focus-within, .espera-panel.con-prop.abierto { height: 112px; }

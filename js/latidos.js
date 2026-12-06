@@ -63,11 +63,15 @@
   }
 
   // ---- Quién lo enciende: cualquier página, para cuentas con sesión ----
-  var DOS_DIAS = 2 * 864e5, fines = [], desfase = 0, musica = null;
+  var DOS_DIAS = 2 * 864e5, fines = [], desfase = 0, musica = null, enfoque = null;
   function evaluar() {
-    var ya = Date.now() + desfase, k = 0;
-    fines.forEach(function (f) { var r = f - ya; if (r > 0 && r < DOS_DIAS) k = Math.max(k, 1 - r / DOS_DIAS); });
-    poner(k > 0 ? .45 + .55 * k : 0);
+    var ya = Date.now() + desfase, k = 0, kv = 0;
+    fines.forEach(function (f) {
+      var r = f.fin - ya; if (r <= 0 || r >= DOS_DIAS) return;
+      k = Math.max(k, 1 - r / DOS_DIAS);
+      if (!enfoque || f.id === enfoque) kv = Math.max(kv, 1 - r / DOS_DIAS);   // dentro de un temporizador solo late el suyo
+    });
+    poner(kv > 0 ? .45 + .55 * kv : 0);
     if (window.MusicaEspera) window.MusicaEspera.estado(musica, k > 0);   // la música suena mientras dura el latido
   }
   function recargar() {
@@ -76,7 +80,7 @@
       if (!r || !r.ok) return;
       var s = new Date(r.ahora).getTime(); if (!isNaN(s)) desfase = s - Date.now();
       musica = r.musica || null;
-      fines = (r.items || []).map(function (i) { return new Date(i.fin).getTime(); }).filter(function (n) { return !isNaN(n); });
+      fines = (r.items || []).map(function (i) { return { id: i.id, fin: new Date(i.fin).getTime() }; }).filter(function (f) { return !isNaN(f.fin); });
       evaluar();
     });
   }
@@ -87,6 +91,8 @@
   }
   window.Latidos = {
     poner: poner, recargar: recargar,
+    // Dentro de un temporizador (pantalla completa) solo late si ese temporizador es un evento importante a menos de 2 días
+    enfocar: function (id) { enfoque = id || null; evaluar(); },
     // Latidos «a mano» (los marca la música en el ritmo personalizado)
     externo: function (v) { externo = !!v; }, latir: function () { ultLatido = performance.now(); cuentaExterna++; },
     cuenta: function () { return cuentaExterna; }, activo: function () { return objetivo > 0; } };

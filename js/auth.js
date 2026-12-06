@@ -613,7 +613,7 @@
   function musicaConfig(activa, ritmo) { return conSesion("musica_guardar_config", { p_activa: !!activa, p_ritmo: ritmo }); }
   function musicaReproduccion(orden, bucle) { return conSesion("musica_guardar_reproduccion", { p_orden: orden, p_bucle: bucle || null }); }
   function colaListar() { return conSesion("musica_cola_listar", {}); }
-  function colaAgregar(nombre, audio) { return conSesion("musica_cola_agregar", { p_nombre: nombre, p_audio: audio }); }
+  function colaAgregar(nombre, audio, anonimo) { return conSesion("musica_cola_agregar", { p_nombre: nombre, p_audio: audio, p_anonimo: !!anonimo }); }
   function colaDecidir(id, aprobar) { return conSesion("musica_cola_decidir", { p_id: id, p_aprobar: !!aprobar }); }
   function colaQuitar(id) { return conSesion("musica_cola_quitar", { p_id: id }); }
   function colaAudio(id) { return conSesion("musica_cola_audio", { p_id: id }); }

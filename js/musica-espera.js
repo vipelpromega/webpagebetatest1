@@ -4,7 +4,7 @@
   "use strict";
   if (window.MusicaEspera) return;
   var K_MUDO = "espera-mudo", K_POS = "espera-pos", K_VOL = "espera-vol";
-  var prioActual = false, hayTimer = false, nombreActual = "", jugadas = {}, cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
+  var propuestoActual = "", prioActual = false, hayTimer = false, nombreActual = "", jugadas = {}, cfg = null, activo = false, audio = null, pistaId = null, panel = null, raf = 0, previo = 0, guardado = 0, fade = null, gesto = null, seq = 0;
   var t = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -23,7 +23,7 @@
     var debe = !!((hay || prio) && c && c.activa && c.pistas && c.pistas.length);
     if (debe && !activo) arrancar();
     else if (!debe && activo) detener();
-    else if (debe && activo && audio && !pista()) siguiente();      // la pista que sonaba ya no está en la lista
+    else if (debe && activo && audio && !prioActual && !pista()) siguiente();   // (la de la cola sigue aunque otro cliente ya la haya borrado)      // la pista que sonaba ya no está en la lista
     else if (debe && activo && audio) {
       var b = enBucle();
       if (hayTimer && b && b !== pistaId && !prioActual) cargar(b, 0); else audio.loop = hayTimer && unaSola() && !colaPend().length;
@@ -44,7 +44,7 @@
   function cargar(id, t0) {
     var n = ++seq; pistaId = id; prioActual = colaPend().some(function (q) { return q.id === id; });
     if (audio) { audio.pause(); audio = null; }
-    nombreActual = (pista() || {}).nombre || "";
+    nombreActual = (pista() || {}).nombre || ""; propuestoActual = (pista() || {}).propuesto || "";
     window.Auth.musicaAudio(id).then(function (r) {
       if (n !== seq || !activo) return;
       if (!r || !r.ok || typeof r.audio !== "string") { return; }
@@ -140,7 +140,7 @@
   var ICO_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l4.5 3.5v-11L7.5 10z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
   var ICO_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3.5l4.5 3.5v-11L7.5 10z"/><path d="M16 9.5l4.5 5M20.5 9.5l-4.5 5"/></svg>';
   var ICO_NOTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></svg>';
-  var pNombre = null, pBarra = null, pTiempo = null, pMudo = null, ultTxt = "";
+  var pProp = null, pNombre = null, pBarra = null, pTiempo = null, pMudo = null, ultTxt = "";
   function fmt(x) { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ":" + (x % 60 < 10 ? "0" : "") + (x % 60); }
   function crearPanel() {
     if (panel) return;
@@ -158,7 +158,8 @@
       lsSet(K_VOL, String(vi.value / 100)); if (fade) { clearInterval(fade); fade = null; } if (audio) audio.volume = vi.value / 100; pintaVol();
     });
     pintaVol(); vr.appendChild(vi);
-    tx.append(pNombre, bar, pTiempo, vr);
+    pProp = document.createElement("span"); pProp.className = "espera-prop"; pProp.hidden = true;
+    tx.append(pNombre, pProp, bar, pTiempo, vr);
     pMudo = document.createElement("button"); pMudo.type = "button"; pMudo.className = "espera-mudo";
     function pinta() {
       var mudo = lsGet(K_MUDO) === "1";
@@ -178,7 +179,9 @@
   }
   function pintarPanel() {
     if (!panel || !audio) return;
-    var n = nombreActual; if (pNombre.textContent !== n) pNombre.textContent = n;
+    var n = nombreActual;
+    var pr = propuestoActual ? t("Propuesto por:") + " " + propuestoActual : "";
+    if (pProp.textContent !== pr) { pProp.textContent = pr; pProp.hidden = !pr; panel.classList.toggle("con-prop", !!pr); } if (pNombre.textContent !== n) pNombre.textContent = n;
     var d = isFinite(audio.duration) ? audio.duration : 0, c = audio.currentTime || 0;
     var txt = fmt(c) + " / " + fmt(d); if (txt !== ultTxt) { ultTxt = txt; pTiempo.textContent = txt; }
     pBarra.style.width = (d ? Math.min(100, c / d * 100) : 0) + "%";

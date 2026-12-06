@@ -3303,6 +3303,9 @@ create table if not exists public.musica_cola (
   estado     text not null default 'pendiente' check (estado in ('pendiente', 'aprobada')),
   creado     timestamptz not null default now()
 );
+alter table public.musica_cola add column if not exists anonimo boolean not null default false;
+alter table public.musica_espera add column if not exists proponente uuid references public.usuarios(id) on delete set null;
+alter table public.musica_espera add column if not exists anonimo boolean not null default false;
 alter table public.musica_cola enable row level security;
 revoke all on table public.musica_cola from public, anon, authenticated;
 -- las que estaban «aprobadas» en la cola pasan a la lista de música (con prioridad)
@@ -3317,7 +3320,7 @@ revoke all on table public.musica_config, public.musica_espera from public, anon
 create or replace function privado.musica_resumen()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('activa', c.activa, 'ritmo', c.ritmo, 'orden', c.orden, 'bucle', c.bucle, 'pistas', coalesce((
-    select jsonb_agg(jsonb_build_object('id', m.id, 'nombre', m.nombre, 'marcas', m.marcas, 'prioridad', m.prioridad) order by m.creado) from public.musica_espera m), '[]'::jsonb))
+    select jsonb_agg(jsonb_build_object('id', m.id, 'nombre', m.nombre, 'marcas', m.marcas, 'prioridad', m.prioridad, 'propuesto', case when m.proponente is null or m.anonimo then null else (select u.nombre from public.usuarios u where u.id = m.proponente) end) order by m.creado) from public.musica_espera m), '[]'::jsonb))
   from public.musica_config c where c.id
 $$;
 revoke all on function privado.musica_resumen() from public, anon, authenticated;
@@ -3358,7 +3361,7 @@ end $$;
 
 -- ---- Cola de propuestas ----
 -- La cola solo guarda propuestas pendientes (máx. 5). Al aprobarse pasan a la lista de música con prioridad:
--- suenan una vez tras la canción actual (o enseguida si no suena ninguna) y luego siguen como una pista más.
+-- suenan una sola vez tras la canción actual (o enseguida si no suena ninguna) y después se borran.
 create or replace function public.musica_cola_listar(p_token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; adm boolean;
@@ -3367,11 +3370,13 @@ begin
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   adm := privado.puede_eventos(v.id);
   return jsonb_build_object('ok', true, 'puede_editar', adm, 'total', (select count(*) from public.musica_cola), 'items', coalesce((
-    select jsonb_agg(jsonb_build_object('id', q.id, 'nombre', q.nombre, 'estado', q.estado, 'de', u.nombre, 'usuario', u.usuario, 'mia', q.usuario_id = v.id) order by q.creado)
+    select jsonb_agg(jsonb_build_object('id', q.id, 'nombre', q.nombre, 'estado', q.estado, 'anonimo', q.anonimo,
+      'de', case when q.anonimo then null else u.nombre end, 'usuario', case when q.anonimo then null else u.usuario end, 'avatar', case when q.anonimo then null else u.avatar end, 'mia', q.usuario_id = v.id) order by q.creado)
       from public.musica_cola q join public.usuarios u on u.id = q.usuario_id), '[]'::jsonb));
 end $$;
 
-create or replace function public.musica_cola_agregar(p_token text, p_nombre text, p_audio text)
+drop function if exists public.musica_cola_agregar(text, text, text);
+create or replace function public.musica_cola_agregar(p_token text, p_nombre text, p_audio text, p_anonimo boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; nom text; n uuid; adm boolean;
 begin
@@ -3388,11 +3393,11 @@ begin
   end if;
   if adm then   -- la de un administrador pasa directo a la lista de música
     if (select count(*) from public.musica_espera) >= 10 then return jsonb_build_object('ok', false, 'error', 'limite_musica'); end if;
-    insert into public.musica_espera (nombre, audio, prioridad) values (nom, p_audio, true) returning id into n;
+    insert into public.musica_espera (nombre, audio, prioridad, proponente, anonimo) values (nom, p_audio, true, v.id, coalesce(p_anonimo, false)) returning id into n;
     return jsonb_build_object('ok', true, 'id', n, 'estado', 'aprobada');
   end if;
   if (select count(*) from public.musica_cola) >= 5 then return jsonb_build_object('ok', false, 'error', 'cola_llena'); end if;
-  insert into public.musica_cola (usuario_id, nombre, audio) values (v.id, nom, p_audio) returning id into n;
+  insert into public.musica_cola (usuario_id, nombre, audio, anonimo) values (v.id, nom, p_audio, coalesce(p_anonimo, false)) returning id into n;
   return jsonb_build_object('ok', true, 'id', n, 'estado', 'pendiente');
 end $$;
 
@@ -3407,7 +3412,7 @@ begin
   if q.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   if coalesce(p_aprobar, false) then
     if (select count(*) from public.musica_espera) >= 10 then return jsonb_build_object('ok', false, 'error', 'limite_musica'); end if;
-    insert into public.musica_espera (nombre, audio, prioridad) values (q.nombre, q.audio, true);
+    insert into public.musica_espera (nombre, audio, prioridad, proponente, anonimo) values (q.nombre, q.audio, true, q.usuario_id, q.anonimo);
   end if;
   delete from public.musica_cola where id = p_id;
   return jsonb_build_object('ok', true);
@@ -3438,20 +3443,20 @@ begin
   return jsonb_build_object('ok', true, 'audio', a);
 end $$;
 
--- Una pista con prioridad que ya sonó pierde la prioridad (sigue en la lista)
+-- Una pista aprobada desde la cola suena una sola vez: al terminar se borra de la lista de música
 create or replace function public.musica_cola_reproducida(p_token text, p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
-  update public.musica_espera set prioridad = false where id = p_id and prioridad;
+  delete from public.musica_espera where id = p_id and prioridad;
   return jsonb_build_object('ok', true);
 end $$;
 
-revoke all on function public.musica_cola_listar(text), public.musica_cola_agregar(text, text, text), public.musica_cola_decidir(text, uuid, boolean),
+revoke all on function public.musica_cola_listar(text), public.musica_cola_agregar(text, text, text, boolean), public.musica_cola_decidir(text, uuid, boolean),
   public.musica_cola_quitar(text, uuid), public.musica_cola_audio(text, uuid), public.musica_cola_reproducida(text, uuid) from public, anon, authenticated;
-grant execute on function public.musica_cola_listar(text), public.musica_cola_agregar(text, text, text), public.musica_cola_decidir(text, uuid, boolean),
+grant execute on function public.musica_cola_listar(text), public.musica_cola_agregar(text, text, text, boolean), public.musica_cola_decidir(text, uuid, boolean),
   public.musica_cola_quitar(text, uuid), public.musica_cola_audio(text, uuid), public.musica_cola_reproducida(text, uuid) to anon, authenticated;
 
 create or replace function public.musica_agregar(p_token text, p_nombre text, p_audio text)

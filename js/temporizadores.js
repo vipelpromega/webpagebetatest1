@@ -245,7 +245,7 @@
       if (im0) { var im = el("img"); ponerImagen(im, im0); im.alt = it.nombre; ft.appendChild(im); }
       ft.hidden = true;
       $("tzd-borrar").hidden = !r.puede_borrar;
-      panel.hidden = false; document.body.classList.add("tz-abierto");
+      panel.hidden = false; document.body.classList.add("tz-abierto"); if (window.Latidos) window.Latidos.enfocar(it.id);
       pintarDetalle(ahora());
       requestAnimationFrame(function () { panel.classList.add("visible"); });
       $("tzd-volver").focus();
@@ -255,7 +255,7 @@
     pedido++;
     var panel = $("tz-detalle");
     if (panel.hidden) return;
-    detalleActual = null; limpiarPanel(); $("tzd-panel").classList.remove("activo");
+    detalleActual = null; if (window.Latidos) window.Latidos.enfocar(null); limpiarPanel(); $("tzd-panel").classList.remove("activo");
     panel.classList.remove("visible");
     var fin = function () { if (!panel.classList.contains("visible")) { panel.hidden = true; document.body.classList.remove("tz-abierto"); } };
     if (SIN_MOV) fin(); else setTimeout(fin, 260);
