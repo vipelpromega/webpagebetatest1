@@ -649,6 +649,12 @@
     if (!document.querySelector('link[href$="css/latidos.css"]')) {
       var l2 = document.createElement("link"); l2.rel = "stylesheet"; l2.href = "css/latidos.css"; document.head.appendChild(l2);
     }
+    if (!document.querySelector('link[href$="css/arrastrar.css"]')) {
+      var l3 = document.createElement("link"); l3.rel = "stylesheet"; l3.href = "css/arrastrar.css"; document.head.appendChild(l3);
+    }
+    if (!document.querySelector('script[src$="js/arrastrar.js"]')) {
+      var s4 = document.createElement("script"); s4.src = "js/arrastrar.js"; document.body.appendChild(s4);
+    }
     if (!document.querySelector('script[src$="js/musica-espera.js"]')) {
       var s3 = document.createElement("script"); s3.src = "js/musica-espera.js"; document.body.appendChild(s3);
     }

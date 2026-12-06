@@ -1,0 +1,2 @@
+/* Zona que recibe el archivo mientras se arrastra encima */
+.arrastre-sobre { outline: 2px dashed var(--accent, #60cdff); outline-offset: -2px; border-radius: 8px; background-image: linear-gradient(color-mix(in srgb, var(--accent, #60cdff) 10%, transparent), color-mix(in srgb, var(--accent, #60cdff) 10%, transparent)); }

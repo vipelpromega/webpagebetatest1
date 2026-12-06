@@ -181,3 +181,5 @@ El panel de música es solo un icono hasta que el cursor pasa por encima (crece 
 Detalles de la cola: la propuesta puede subirse como **Anónimo** (no se muestra nombre ni foto, tampoco «Propuesto por:» en el panel); cada propuesta muestra la foto y el @usuario de quien la subió, y su dueño o un administrador puede escucharla con una barra para mover el tiempo. Una música aprobada suena **una sola vez** y después se borra de la lista.
 
 Los latidos del fondo solo salen en la pantalla completa de un temporizador si es un «Evento importante» a menos de 2 días; en los demás la música suena «tapada» (como detrás de una mano: filtro que quita los agudos y baja un poco el volumen). La lista de cola se actualiza sola cada pocos segundos.
+
+**Arrastrar y pegar** (`js/arrastrar.js`): en cualquier opción que pida una imagen o un audio se puede soltar el archivo encima (la zona se resalta); las imágenes también se pueden pegar del portapapeles. Se usa el campo de archivo más cercano que acepte ese tipo; con una tarjeta abierta también vale soltarlo fuera de ella.
