@@ -192,7 +192,7 @@
     for (var c = el.firstChild; c; c = c.nextSibling) elemento(c);
   }
 
-  Object.assign(EN, {
+  Object.assign(EN, {"Proyectos": "Projects", "Todavía no hay proyectos.": "There are no projects yet.", "Tus proyectos": "Your projects", 
  "El estado es demasiado largo (máx. 60 caracteres).": "The status is too long (max. 60 characters).",
  "La fecha de cumpleaños no es válida.": "The birthday date is not valid.",
  "El enlace de YouTube no es válido (debe ser de youtube.com o youtu.be).": "The YouTube link is not valid (it must be from youtube.com or youtu.be).",
