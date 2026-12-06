@@ -3752,7 +3752,7 @@ revoke all on table public.proyectos from public, anon, authenticated;
 -- Limpia y valida las etapas: devuelve null si algo no es válido
 create or replace function privado.limpiar_etapas(p jsonb)
 returns jsonb language plpgsql immutable set search_path = '' as $$
-declare e jsonb; out jsonb := '[]'::jsonb; nom text; prog numeric; ico text;
+declare e jsonb; out jsonb := '[]'::jsonb; nom text; prog numeric; ico text; cat text;
 begin
   if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 20 then return null; end if;
   for e in select * from jsonb_array_elements(p) loop
@@ -3769,7 +3769,11 @@ begin
          and substr(ico, position(',' in ico) + 1) !~ '[^A-Za-z0-9+/=]') then
       return null;
     end if;
-    out := out || jsonb_build_array(jsonb_build_object('nombre', nom, 'progreso', round(prog), 'icono', ico));
+    -- categoría de la etapa; si no viene, se deduce del progreso
+    cat := case when jsonb_typeof(e->'categoria') = 'string' then e->>'categoria'
+                when prog >= 100 then 'completado' when prog > 0 then 'en_proceso' else 'pendiente' end;
+    if cat not in ('completado', 'en_proceso', 'pendiente', 'en_pausa') then return null; end if;
+    out := out || jsonb_build_array(jsonb_build_object('nombre', nom, 'progreso', round(prog), 'icono', ico, 'categoria', cat));
   end loop;
   return out;
 end $$;

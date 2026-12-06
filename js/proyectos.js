@@ -35,6 +35,27 @@
     var d = ICONOS[ico] ? ico : "lista"; return svg(ICONOS[d], cls || "pj-ico");
   }
 
+  // Icono de cada categoría: completado = círculo con palomita; en proceso = anillo de carga según el progreso;
+  // en pausa = círculo con dos barras; pendiente = círculo discontinuo con un reloj
+  var LARGO = 2 * Math.PI * 9;
+  function estadoIcono(cat, prog, cls) {
+    var s = document.createElementNS(SVG, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "pj-est " + (cls || ""));
+    function nodo(tag, at) { var n = document.createElementNS(SVG, tag); Object.keys(at).forEach(function (k) { n.setAttribute(k, at[k]); }); s.appendChild(n); return n; }
+    var c = { cx: 12, cy: 12, r: 9, fill: "none" };
+    if (cat === "completado") { nodo("circle", c); nodo("path", { d: "M8 12.5l3 3 5-6" }); }
+    else if (cat === "en_proceso") {
+      var p = Math.max(0, Math.min(100, Number(prog) || 0));
+      var pista = nodo("circle", c); pista.setAttribute("class", "pj-pista");
+      var arco = nodo("circle", c); arco.setAttribute("class", "pj-arco"); arco.setAttribute("transform", "rotate(-90 12 12)");
+      arco.setAttribute("stroke-dasharray", (LARGO * p / 100).toFixed(2) + " " + LARGO.toFixed(2));
+    }
+    else if (cat === "en_pausa") { nodo("circle", c); nodo("path", { d: "M10 9v6M14 9v6" }); }
+    else { var d = nodo("circle", c); d.setAttribute("stroke-dasharray", "2.6 2.6"); nodo("path", { d: "M12 7.8V12l2.8 1.8" }); }
+    return s;
+  }
+  function catValida(c) { return CATS[c] ? c : null; }
+  function catEtapa(e) { return catValida(e && e.categoria) || (Number(e && e.progreso) >= 100 ? "completado" : Number(e && e.progreso) > 0 ? "en_proceso" : "pendiente"); }
+
   var items = [], puedeCrear = false, filtro = "todos", huella = "", cargando = false;
 
   // ---------- Lista ----------
@@ -46,7 +67,8 @@
     var c = el("article", "pj-card");
     var cab = el("div", "pj-cab");
     cab.appendChild(el("h3", "pj-titulo", pr.titulo));
-    var chip = el("span", "pj-chip pj-" + cat, t(CATS[cat])); cab.appendChild(chip);
+    var mProg = media(pr.etapas || []);
+    var chip = el("span", "pj-chip pj-" + cat); chip.append(estadoIcono(cat, mProg === null ? 0 : mProg, "pj-est-chip"), document.createTextNode(t(CATS[cat]))); cab.appendChild(chip);
     if (puedeCrear) {
       var acc = el("div", "pj-acc");
       var ed = el("button", "panel-icono pj-btn"); ed.type = "button"; ed.setAttribute("aria-label", t("Editar")); ed.title = t("Editar"); ed.appendChild(svg("M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z|M14 6l4 4"));
@@ -61,6 +83,9 @@
       acc.append(ed, bo); cab.appendChild(acc);
     }
     c.appendChild(cab);
+    c.classList.add("pj-clic"); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", pr.titulo);
+    c.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".pj-acc")) return; abrirDetalle(pr); });
+    c.addEventListener("keydown", function (e) { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirDetalle(pr); } });
     if (pr.descripcion) c.appendChild(el("p", "pj-desc", pr.descripcion));
     var m = media(pr.etapas || []);
     if (m !== null) {
@@ -69,8 +94,10 @@
       pr.etapas.forEach(function (e) {
         var li = el("li", "pj-etapa"), ic = el("span", "pj-et-ico"); ic.appendChild(iconoNodo(e.icono));
         var tx = el("div", "pj-et-tx"), l1 = el("div", "pj-et-fila");
-        l1.append(el("span", "pj-et-n", e.nombre), el("span", "pj-et-p", (Number(e.progreso) || 0) + "%"));
-        tx.append(l1, barra(Number(e.progreso) || 0, Number(e.progreso) >= 100 ? "completado" : cat));
+        var ce = catEtapa(e), pe = el("span", "pj-et-p");
+        pe.append(estadoIcono(ce, e.progreso, "pj-est-sm pj-" + ce), document.createTextNode((Number(e.progreso) || 0) + "%")); pe.title = t(CATS[ce]);
+        l1.append(el("span", "pj-et-n", e.nombre), pe);
+        tx.append(l1, barra(Number(e.progreso) || 0, ce));
         li.append(ic, tx); ul.appendChild(li);
       });
       c.appendChild(ul);
@@ -107,9 +134,41 @@
   });
   $("pj-nuevo").addEventListener("click", function () { abrirEditor(null); });
 
+  // ---------- Detalle (tarjeta flotante) ----------
+  function abrirDetalle(pr) {
+    var cat = CATS[pr.categoria] ? pr.categoria : "pendiente", m = media(pr.etapas || []), prog = m === null ? 0 : m;
+    var d = el("div", "pj-det");
+    var cab = el("div", "pj-det-cab");
+    cab.appendChild(estadoIcono(cat, prog, "pj-est-gr pj-" + cat));
+    var tx = el("div", "pj-det-tx"); tx.append(el("span", "pj-det-cat pj-t-" + cat, t(CATS[cat])), el("span", "pj-det-pct", prog + "%"));
+    cab.append(tx); d.appendChild(cab);
+    d.appendChild(barra(prog, cat));
+    d.appendChild(el("h3", "pj-det-h", t("Descripción")));
+    d.appendChild(el("p", "pj-det-desc" + (pr.descripcion ? "" : " nota"), pr.descripcion || t("Sin descripción.")));
+    d.appendChild(el("h3", "pj-det-h", t("Etapas") + " (" + (pr.etapas || []).length + ")"));
+    if (!(pr.etapas || []).length) d.appendChild(el("p", "nota", t("Este proyecto no tiene etapas.")));
+    var ul = el("ul", "pj-etapas pj-det-et");
+    (pr.etapas || []).forEach(function (e) {
+      var ce = catEtapa(e), li = el("li", "pj-etapa"), ic = el("span", "pj-et-ico"); ic.appendChild(iconoNodo(e.icono));
+      var x = el("div", "pj-et-tx"), l1 = el("div", "pj-et-fila");
+      var est = el("span", "pj-et-p pj-t-" + ce); est.append(estadoIcono(ce, e.progreso, "pj-est-sm pj-" + ce), document.createTextNode(t(CATS[ce]) + " · " + (Number(e.progreso) || 0) + "%"));
+      l1.append(el("span", "pj-et-n", e.nombre), est); x.append(l1, barra(Number(e.progreso) || 0, ce)); li.append(ic, x); ul.appendChild(li);
+    });
+    d.appendChild(ul);
+    var cerrar = el("button", "btn secondary", t("Cerrar")); cerrar.type = "button";
+    var fila = el("div", "clave-botones"); fila.appendChild(cerrar);
+    var editar = null;
+    if (puedeCrear) { editar = el("button", "btn", t("Editar")); editar.type = "button"; fila.appendChild(editar); }
+    d.appendChild(fila);
+    var tj = window.Tarjeta.abrir(pr.titulo, d, cerrar);
+    tj.nodo.classList.add("pj-tarjeta", "pj-tarjeta-det");
+    cerrar.addEventListener("click", tj.cerrar);
+    if (editar) editar.addEventListener("click", function () { tj.cerrar(); setTimeout(function () { abrirEditor(pr); }, 220); });
+  }
+
   // ---------- Crear / editar ----------
   function abrirEditor(edit) {
-    var etapas = (edit && edit.etapas ? edit.etapas : []).map(function (e) { return { nombre: e.nombre, progreso: Number(e.progreso) || 0, icono: e.icono }; });
+    var etapas = (edit && edit.etapas ? edit.etapas : []).map(function (e) { return { nombre: e.nombre, progreso: Number(e.progreso) || 0, icono: e.icono, categoria: catEtapa(e) }; });
     var categoria = edit && CATS[edit.categoria] ? edit.categoria : "pendiente";
     var f = el("form", "tarjeta-form pj-form"); f.noValidate = true; f.autocomplete = "off";
     function campo(etq, nodo, id) { var l = el("label", "f-label", t(etq)); if (id) l.htmlFor = id; f.append(l, nodo); }
@@ -160,14 +219,23 @@
         ib.addEventListener("click", function () { abiertoPicker = abiertoPicker === i ? null : i; pintaEtapas(); });
         var nom = el("input", "f-input pj-ed-nom"); nom.maxLength = 40; nom.value = e.nombre; nom.placeholder = t("Nombre de la etapa"); nom.setAttribute("aria-label", t("Nombre de la etapa"));
         nom.addEventListener("input", function () { e.nombre = nom.value; });
+        var sel = el("select", "f-input pj-ed-cat"); sel.setAttribute("aria-label", t("Categoría de la etapa"));
+        Object.keys(CATS).forEach(function (k) { var o = el("option", "", t(CATS[k])); o.value = k; sel.appendChild(o); });
+        sel.value = e.categoria; sel.addEventListener("change", function () { e.categoria = sel.value; });
         var pr = el("div", "pj-ed-prog");
-        var rg = el("input", "pj-rango"); rg.type = "range"; rg.min = "0"; rg.max = "100"; rg.step = "5"; rg.value = String(e.progreso); rg.setAttribute("aria-label", t("Progreso"));
-        var num = el("span", "pj-ed-pct", e.progreso + "%"); rg.style.setProperty("--v", e.progreso + "%");
-        rg.addEventListener("input", function () { e.progreso = Number(rg.value); num.textContent = e.progreso + "%"; rg.style.setProperty("--v", e.progreso + "%"); });
-        pr.append(rg, num);
+        var rg = el("input", "pj-rango"); rg.type = "range"; rg.min = "0"; rg.max = "100"; rg.step = "1"; rg.value = String(e.progreso); rg.setAttribute("aria-label", t("Progreso"));
+        var num = el("input", "f-input pj-ed-pct"); num.type = "text"; num.inputMode = "numeric"; num.maxLength = 3; num.value = String(e.progreso); num.setAttribute("aria-label", t("Progreso (%)"));
+        rg.style.setProperty("--v", e.progreso + "%");
+        function poner(v) { e.progreso = v; rg.value = String(v); rg.style.setProperty("--v", v + "%"); }
+        rg.addEventListener("input", function () { poner(Number(rg.value)); num.value = String(e.progreso); });
+        num.addEventListener("input", function () { var d = num.value.replace(/\D/g, "").slice(0, 3); if (d !== num.value) num.value = d; if (d !== "") { if (Number(d) > 100) { d = "100"; num.value = d; } poner(Number(d)); } });
+        num.addEventListener("blur", function () { num.value = String(e.progreso); });
+        num.addEventListener("keydown", function (ev) { if (ev.key === "ArrowUp" || ev.key === "ArrowDown") { ev.preventDefault(); poner(Math.max(0, Math.min(100, e.progreso + (ev.key === "ArrowUp" ? 1 : -1)))); num.value = String(e.progreso); } });
+        pr.append(rg, num, el("span", "pj-ed-pcts", "%"));
         var del = el("button", "panel-icono pj-ed-del"); del.type = "button"; del.setAttribute("aria-label", t("Quitar etapa")); del.title = t("Quitar etapa"); del.appendChild(svg("M6 6l12 12M18 6L6 18"));
         del.addEventListener("click", function () { etapas.splice(i, 1); abiertoPicker = null; pintaEtapas(); });
-        fila.append(ib, nom, pr, del); lista.appendChild(fila);
+        var sub = el("div", "pj-ed-sub"); sub.append(sel, pr);
+        fila.append(ib, nom, del, sub); lista.appendChild(fila);
         if (abiertoPicker === i) {
           var pk = el("div", "pj-picker"); pk.setAttribute("role", "group"); pk.setAttribute("aria-label", t("Iconos de ejemplo"));
           CLAVES.forEach(function (k) {
@@ -181,7 +249,7 @@
         }
       });
     }
-    add.addEventListener("click", function () { if (etapas.length >= 20) return; etapas.push({ nombre: "", progreso: 0, icono: CLAVES[Math.min(etapas.length, CLAVES.length - 1) % CLAVES.length] }); abiertoPicker = null; pintaEtapas(); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins.length) ins[ins.length - 1].focus(); });
+    add.addEventListener("click", function () { if (etapas.length >= 20) return; etapas.push({ nombre: "", progreso: 0, icono: CLAVES[Math.min(etapas.length, CLAVES.length - 1) % CLAVES.length], categoria: "pendiente" }); abiertoPicker = null; pintaEtapas(); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins.length) ins[ins.length - 1].focus(); });
 
     var error = el("p", "f-error"); error.setAttribute("role", "alert");
     var ok = el("button", "btn", t(edit ? "Guardar" : "Crear")); ok.type = "submit";
@@ -198,7 +266,7 @@
       var ti = titulo.value.trim();
       if (!ti) { error.textContent = A.textoError("titulo_vacio"); titulo.focus(); return; }
       for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
-      var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono }; });
+      var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria }; });
       ok.disabled = true;
       (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos) : A.crearProyecto(ti, desc.value.trim(), categoria, datos)).then(function (r) {
         ok.disabled = false;

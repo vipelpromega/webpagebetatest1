@@ -34,13 +34,16 @@
 .pj-cat { display: flex; flex-wrap: wrap; margin-bottom: 4px; }
 .pj-ed-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; max-height: 38vh; overflow-y: auto; padding: 2px; }
 .pj-ed-vacio { margin: 2px 0; }
-.pj-ed-et { display: grid; grid-template-columns: 36px minmax(0, 1fr) 150px 30px; align-items: center; gap: 8px; }
+.pj-ed-et { display: grid; grid-template-columns: 36px minmax(0, 1fr) 30px; align-items: center; gap: 6px 8px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
+.pj-ed-sub { grid-column: 1 / -1; display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 10px; }
 .pj-ed-ico { width: 36px; height: 36px; padding: 0; border: 1px solid var(--border); cursor: pointer; }
 .pj-ed-ico:hover { background: var(--subtle); }
 .pj-ed-ico:focus-visible, .pj-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pj-ed-nom { width: 100%; box-sizing: border-box; }
-.pj-ed-prog { display: flex; align-items: center; gap: 8px; }
-.pj-ed-pct { width: 38px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.pj-ed-prog { display: flex; align-items: center; gap: 6px; }
+.pj-ed-pct { width: 52px; box-sizing: border-box; padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.pj-ed-pcts { font-size: 13px; color: var(--muted); }
+.pj-ed-cat { box-sizing: border-box; width: 100%; padding: 4px 6px; height: 32px; }
 .pj-rango { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 16px; margin: 0; background: transparent; cursor: pointer; }
 .pj-rango:focus { outline: none; }
 .pj-rango::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--v, 0%), var(--subtle-hover) var(--v, 0%)); }
@@ -57,5 +60,29 @@
 .pj-pick svg, .pj-add svg, .pj-subir svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .pj-subir, .pj-add { display: inline-flex; align-items: center; gap: 8px; }
 .pj-subir { margin-left: auto; }
-@media (max-width: 560px) { .pj-ed-et { grid-template-columns: 36px minmax(0, 1fr) 30px; } .pj-ed-prog { grid-column: 1 / -1; } .pj-lista { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .pj-lista { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .pj-barra span { transition: none; } }
+
+/* iconos de categoría */
+.pj-est { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pj-est .pj-pista { opacity: .28; }
+.pj-est-chip { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; stroke-width: 2.4; }
+.pj-est-sm { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.pj-est-gr { width: 56px; height: 56px; stroke-width: 1.8; }
+.pj-est.pj-completado { color: #2e9d5b; } .pj-est.pj-en_proceso { color: var(--accent); } .pj-est.pj-pendiente { color: #7b7b7b; } .pj-est.pj-en_pausa { color: #c98310; }
+.pj-t-completado { color: #2e9d5b; } .pj-t-en_proceso { color: var(--accent); } .pj-t-pendiente { color: #7b7b7b; } .pj-t-en_pausa { color: #c98310; }
+.pj-et-p { display: inline-flex; align-items: center; white-space: nowrap; }
+.pj-chip { display: inline-flex; align-items: center; }
+.pj-clic { cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.pj-clic:hover { border-color: var(--accent); box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+.pj-clic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* detalle */
+.pj-tarjeta-det { width: min(560px, 94vw); }
+.pj-det { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; padding-right: 2px; }
+.pj-det-cab { display: flex; align-items: center; gap: 14px; }
+.pj-det-tx { display: flex; flex-direction: column; }
+.pj-det-cat { font-size: 14px; font-weight: 600; }
+.pj-det-pct { font-size: 32px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pj-det-h { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pj-det-desc { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pj-det-et { margin-top: 2px; }
