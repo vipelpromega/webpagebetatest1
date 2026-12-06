@@ -17,10 +17,10 @@
   function colaPend() { return cfg && cfg.pistas ? cfg.pistas.filter(function (q) { return q.prioridad && !jugadas[q.id]; }) : []; }
   function pista() { return cfg && cfg.pistas ? cfg.pistas.filter(function (p) { return p.id === pistaId; })[0] : null; }
 
-  function estado(c, hay) {
+  function estado(c, hay, callar) {
     cfg = c;
     hayTimer = !!hay; var prio = !!(c && c.pistas && c.pistas.some(function (q) { return q.prioridad && !jugadas[q.id]; }));
-    var debe = !!((hay || prio) && c && c.activa && c.pistas && c.pistas.length);
+    var debe = !!(!callar && (hay || prio) && c && c.activa && c.pistas && c.pistas.length);
     if (debe && !activo) arrancar();
     else if (!debe && activo) detener();
     else if (debe && activo && audio && !prioActual && !pista()) siguiente();   // (la de la cola sigue aunque otro cliente ya la haya borrado)      // la pista que sonaba ya no está en la lista
