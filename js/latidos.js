@@ -72,7 +72,7 @@
       if (!enfoque || f.id === enfoque) kv = Math.max(kv, 1 - r / DOS_DIAS);   // dentro de un temporizador solo late el suyo
     });
     poner(kv > 0 ? .45 + .55 * kv : 0);
-    if (window.MusicaEspera) window.MusicaEspera.estado(musica, k > 0, !!enfoque && kv <= 0);   // suena mientras dura el latido; en un temporizador no importante (o a más de 2 días) se calla
+    if (window.MusicaEspera) window.MusicaEspera.estado(musica, k > 0, !!enfoque && kv <= 0);   // suena mientras dura el latido; en un temporizador no importante (o a más de 2 días) suena «tapada»
   }
   function recargar() {
     var A = window.Auth; if (!A || A.estado() !== "usuario" || !A.temporizadoresImportantes) return;

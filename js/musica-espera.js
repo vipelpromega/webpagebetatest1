@@ -17,10 +17,10 @@
   function colaPend() { return cfg && cfg.pistas ? cfg.pistas.filter(function (q) { return q.prioridad && !jugadas[q.id]; }) : []; }
   function pista() { return cfg && cfg.pistas ? cfg.pistas.filter(function (p) { return p.id === pistaId; })[0] : null; }
 
-  function estado(c, hay, callar) {
-    cfg = c;
+  function estado(c, hay, apagar) {
+    cfg = c; amortiguar(!!apagar);
     hayTimer = !!hay; var prio = !!(c && c.pistas && c.pistas.some(function (q) { return q.prioridad && !jugadas[q.id]; }));
-    var debe = !!(!callar && (hay || prio) && c && c.activa && c.pistas && c.pistas.length);
+    var debe = !!((hay || prio) && c && c.activa && c.pistas && c.pistas.length);
     if (debe && !activo) arrancar();
     else if (!debe && activo) detener();
     else if (debe && activo && audio && !prioActual && !pista()) siguiente();   // (la de la cola sigue aunque otro cliente ya la haya borrado)      // la pista que sonaba ya no está en la lista
@@ -56,7 +56,7 @@
       });
       a.addEventListener("error", function () { if (n === seq && activo) setTimeout(siguiente, 1500); });
       a.addEventListener("loadedmetadata", function () { if (t0 > 0 && t0 < a.duration - 1) a.currentTime = t0; });
-      audio = a; previo = t0 || 0; reproducir(); crearPanel(); bucle();
+      audio = a; conectar(a); previo = t0 || 0; reproducir(); crearPanel(); bucle();
     });
   }
 
@@ -123,6 +123,33 @@
     })();
   }
 
+  // Dentro de un temporizador no importante (o a más de 2 días) la música suena «tapada», como detrás de una mano:
+  // un filtro que quita los agudos y baja un poco el volumen. Se activa solo si el navegador deja usar Web Audio.
+  var ctx = null, filtro = null, ganancia = null, tapada = false, conectado = null;
+  function grafo() {
+    if (ctx) return ctx.state === "running";
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { ctx = new AC(); filtro = ctx.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 22000; filtro.Q.value = .7; ganancia = ctx.createGain(); filtro.connect(ganancia); ganancia.connect(ctx.destination); } catch (e) { ctx = null; return false; }
+    return ctx.state === "running";
+  }
+  function conectar(a) {
+    if (!ctx || ctx.state !== "running" || conectado === a) return;
+    try { ctx.createMediaElementSource(a).connect(filtro); conectado = a; } catch (e) { /* ya conectado */ }
+  }
+  function aplicar() {
+    if (!ctx) return;
+    var t = ctx.currentTime;
+    filtro.frequency.cancelScheduledValues(t); filtro.frequency.setTargetAtTime(tapada ? 380 : 22000, t, .25);
+    ganancia.gain.cancelScheduledValues(t); ganancia.gain.setTargetAtTime(tapada ? .75 : 1, t, .25);
+  }
+  function amortiguar(v) {
+    if (v === tapada) return;
+    tapada = v;
+    if (!ctx) { if (!v) return; grafo(); if (ctx && ctx.state !== "running") ctx.resume().then(function () { if (audio) conectar(audio); aplicar(); }, function () {}); }
+    if (ctx && ctx.state === "suspended") ctx.resume().catch(function () {});
+    if (audio) conectar(audio);
+    aplicar();
+  }
   function detener() {
     activo = false; seq++;
     if (gesto) { document.removeEventListener("pointerdown", gesto, true); document.removeEventListener("keydown", gesto, true); gesto = null; }
@@ -189,5 +216,5 @@
   // Al salir de la página se guarda el punto exacto para seguir en la siguiente
   window.addEventListener("pagehide", function () { if (audio && pistaId) ssSet({ id: pistaId, t: audio.currentTime }); });
 
-  window.MusicaEspera = { estado: estado, activa: function () { return activo; }, tiempo: function () { return audio ? audio.currentTime : -1; } };
+  window.MusicaEspera = { estado: estado, activa: function () { return activo; }, tiempo: function () { return audio ? audio.currentTime : -1; }, tapada: function () { return tapada; } };
 })();

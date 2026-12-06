@@ -40,10 +40,19 @@
     var err = el("p", "f-error"); err.setAttribute("role", "alert"); cont.appendChild(err);
     var lista = el("ul", "me-lista mc-lista"), vacia = el("p", "nota me-vacia", t("La cola está vacía.")); cont.append(lista, vacia);
     var cerrar = el("button", "btn", t("Cerrar")); cerrar.type = "button"; var fila = el("div", "clave-botones"); fila.appendChild(cerrar); cont.appendChild(fila);
-    var tj = window.Tarjeta.abrir("Música en cola", cont, añadir, parar); tj.nodo.classList.add("me-tarjeta");
+    var vivo = setInterval(function () { if (!document.hidden && !prev) recargar(true); }, 3000);   // la cola se actualiza sola
+    var tj = window.Tarjeta.abrir("Música en cola", cont, añadir, function () { clearInterval(vivo); parar(); }); tj.nodo.classList.add("me-tarjeta");
     cerrar.addEventListener("click", tj.cerrar);
 
-    function recargar() { return A.colaListar().then(function (r) { if (r && r.ok) { st.total = r.total || 0; st.items = r.items || []; pintar(); refrescarFondo(); } else error(r); }); }
+    var huella = "";
+    function recargar(callado) {
+      return A.colaListar().then(function (r) {
+        if (!r || !r.ok) { if (!callado) error(r); return; }
+        var h = JSON.stringify([r.total, r.puede_editar, (r.items || []).map(function (q) { return [q.id, q.nombre, q.anonimo, q.usuario, q.de]; })]);
+        if (callado === true && h === huella) return;   // sin cambios: no se repinta
+        huella = h; st.adm = !!r.puede_editar; st.total = r.total || 0; st.items = r.items || []; pintar(); if (callado !== true) refrescarFondo();
+      });
+    }
     function pintar() {
       parar(); lista.replaceChildren(); vacia.hidden = st.items.length > 0;
       cuenta.textContent = st.total + "/" + MAX_COLA + " " + t("en cola"); añadir.disabled = st.total >= MAX_COLA;
@@ -87,7 +96,7 @@
         lista.appendChild(li);
       });
     }
-    pintar();
+    pintar(); huella = JSON.stringify([st.total, st.adm, st.items.map(function (q) { return [q.id, q.nombre, q.anonimo, q.usuario, q.de]; })]);
 
     añadir.addEventListener("click", function () { archivo.click(); });
     archivo.addEventListener("change", function () {
