@@ -125,8 +125,8 @@
 /* Imagen de portada con degradado de transparencia */
 .pj-card { position: relative; overflow: hidden; isolation: isolate; }
 .pj-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; opacity: .85;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, .55) 38%, transparent 85%);
-  mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, .55) 38%, transparent 85%); }
+  -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, .55) 38%, transparent 85%);
+  mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, .55) 38%, transparent 85%); }
 .pj-con-img .pj-desc { text-shadow: 0 0 6px var(--surface, var(--bg)); }
 .pj-det-img { display: block; flex: none; width: 100%; height: 150px; object-fit: cover; border-radius: 10px; pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
@@ -135,8 +135,8 @@
 .pj-ed-imgfila { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .pj-ed-imgvista { flex: 1 1 180px; min-height: 86px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 10px; overflow: hidden; }
 .pj-ed-img { display: block; width: 100%; height: 100px; object-fit: cover;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 90%);
-  mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 90%); }
+  -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 90%);
+  mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 90%); }
 .pj-ed-imgbtn { display: flex; flex-direction: column; gap: 8px; }
 .pj-ed-imgbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-right: 6px; vertical-align: -3px; }
 
