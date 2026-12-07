@@ -29,9 +29,22 @@
     candado: "M6 11h12v9H6z|M8.5 11V8a3.5 3.5 0 0 1 7 0v3"
   };
   var CLAVES = Object.keys(ICONOS);
+  // Iconos de ejemplo para el tipo de proyecto
+  var TICONOS = {
+    plataforma: "M4 4h16v16H4z|M12 8v8M8 12h8", web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    movil: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z|M11 18h2", escritorio: "M3 5h18v11H3z|M9 20h6M12 16v4",
+    juego: "M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2L14.5 14h-5l-1.3 1A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4z|M8 10.5v3M6.5 12h3", app: "M12 3l8 4.5v9L12 21l-8-4.5v-9z|M12 12l8-4.5M12 12v9M12 12L4 7.5",
+    datos: "M12 4c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z|M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+    herramienta: "M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5L15 12l-3-3z", chispa: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z",
+    tienda: "M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9", social: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M18 14a6 6 0 0 1 3 6",
+    otros: "M5 12h.01M12 12h.01M19 12h.01"
+  };
+  var TCLAVES = Object.keys(TICONOS);
+  var NOMBRES_TIPO = { plataforma: "Plataforma", web: "Web", movil: "Móvil", escritorio: "Escritorio", juego: "Juego", app: "Aplicación", datos: "Datos", herramienta: "Herramienta", chispa: "IA", tienda: "Tienda", social: "Social", otros: "Otros" };
   var NOMBRES_ICONO = { lista: "Lista", codigo: "Código", diseno: "Diseño", prueba: "Pruebas", cohete: "Lanzamiento", bandera: "Hito", engranaje: "Ajustes", nube: "Nube", bug: "Errores", libro: "Documentación", estrella: "Destacado", candado: "Seguridad" };
   function iconoNodo(ico, cls) {
     if (typeof ico === "string" && RE_ICO.test(ico)) { var im = el("img", cls || "pj-ico-img"); im.src = ico; im.alt = ""; im.width = 20; im.height = 20; return im; }
+    if (TICONOS[ico]) return svg(TICONOS[ico], cls || "pj-ico");
     var d = ICONOS[ico] ? ico : "lista"; return svg(ICONOS[d], cls || "pj-ico");
   }
 
@@ -92,6 +105,9 @@
     try { return d.toLocaleDateString(l, { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return s; }
   }
 
+  function tipoValido(x) { return x && typeof x.nombre === "string" && x.nombre ? x : null; }
+  function tipoChip(x) { var c = el("span", "pj-tipo"); c.append(iconoNodo(x.icono, "pj-ico pj-tipo-ico"), el("span", "", x.nombre)); return c; }
+
   // ---------- Lista ----------
   function media(et) { if (!et.length) return null; return Math.round(et.reduce(function (a, e) { return a + (Number(e.progreso) || 0); }, 0) / et.length); }
   function barra(p, cat) { var b = el("div", "pj-barra pj-" + cat); b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(p)); var i = el("span"); i.style.width = p + "%"; b.appendChild(i); return b; }
@@ -118,6 +134,7 @@
       acc.append(ed, bo); cab.appendChild(acc);
     }
     c.appendChild(cab);
+    if (tipoValido(pr.tipo)) c.appendChild(tipoChip(pr.tipo));
     c.classList.add("pj-clic"); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", pr.titulo);
     c.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".pj-acc")) return; abrirDetalle(pr); });
     c.addEventListener("keydown", function (e) { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirDetalle(pr); } });
@@ -128,13 +145,12 @@
       // En la lista solo se ven las etapas marcadas como «importantes», con su categoría pegada a la derecha
       var act = (pr.etapas || []).filter(function (e) { return e.importante === true; });
       var ea = el("div", "pj-actual"); ea.appendChild(el("span", "pj-act-t", t("Etapa actual:")));
-      if (!act.length) ea.appendChild(el("span", "pj-act-ninguna", t("Ninguna etapa importante")));
       act.forEach(function (e) {
         var fila = el("div", "pj-act-fila"); fila.appendChild(el("span", "pj-act-n", e.nombre));
         var ce2 = catEtapa(e), cc = el("span", "pj-act-cat pj-t-" + ce2); cc.append(estadoIcono(ce2, e.progreso, "pj-est-sm pj-" + ce2), document.createTextNode(t(CATS[ce2])));
         fila.appendChild(cc); ea.appendChild(fila);
       });
-      c.appendChild(ea);
+      if (act.length) c.appendChild(ea);
     }
     return c;
   }
@@ -178,6 +194,7 @@
     var tx = el("div", "pj-det-tx"); tx.append(el("span", "pj-det-cat pj-t-" + cat, t(CATS[cat])), el("span", "pj-det-pct", prog + "%"));
     cab.append(tx); d.appendChild(cab);
     d.appendChild(barra(prog, cat));
+    if (tipoValido(pr.tipo)) { var tc = tipoChip(pr.tipo); tc.classList.add("pj-tipo-det"); d.appendChild(tc); }
     if (pr.fecha_fin) { var ff = el("div", "pj-det-fecha"); ff.append(svg("M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"), el("span", "", t("Finalización aproximada:") + " "), el("strong", "", fechaTexto(pr.fecha_fin))); d.appendChild(ff); }
     d.appendChild(el("h3", "pj-det-h", t("Descripción")));
     d.appendChild(el("p", "pj-det-desc" + (pr.descripcion ? "" : " nota"), pr.descripcion || t("Sin descripción.")));
@@ -220,6 +237,38 @@
     var cont = el("div", "tarjeta-cont"); f.appendChild(cont);
     function pc() { cont.textContent = desc.value.length + " / 1000"; } desc.addEventListener("input", pc);
 
+    // Tipo de proyecto: icono + nombre (como una etiqueta)
+    var tipo = tipoValido(edit && edit.tipo) ? { nombre: edit.tipo.nombre, icono: edit.tipo.icono } : { nombre: "", icono: "plataforma" };
+    var tFila = el("div", "pj-ed-tipo"), tIco = el("button", "pj-ed-ico"); tIco.type = "button"; tIco.setAttribute("aria-label", t("Elegir icono")); tIco.title = t("Elegir icono");
+    var tNom = el("input", "f-input"); tNom.id = "pj-f-tipo"; tNom.maxLength = 30; tNom.value = tipo.nombre; tNom.placeholder = t("Ej.: Plataforma, Web, Juego…");
+    tNom.addEventListener("input", function () { tipo.nombre = tNom.value; });
+    var tPick = el("div", "pj-picker"); tPick.hidden = true; tPick.setAttribute("role", "group"); tPick.setAttribute("aria-label", t("Iconos de ejemplo"));
+    var tArch = el("input"); tArch.type = "file"; tArch.accept = ".ico,image/x-icon,image/vnd.microsoft.icon,image/png"; tArch.className = "sr-only"; tArch.tabIndex = -1; tArch.setAttribute("aria-hidden", "true");
+    function pintaTipo() {
+      tIco.replaceChildren(iconoNodo(tipo.icono)); tPick.replaceChildren();
+      TCLAVES.forEach(function (k) {
+        var b = el("button", "pj-pick"); b.type = "button"; b.title = t(NOMBRES_TIPO[k]); b.setAttribute("aria-label", t(NOMBRES_TIPO[k])); b.setAttribute("aria-pressed", String(tipo.icono === k)); b.appendChild(svg(TICONOS[k]));
+        b.addEventListener("click", function () { tipo.icono = k; if (!tNom.value.trim()) { tNom.value = t(NOMBRES_TIPO[k]); tipo.nombre = tNom.value; } tPick.hidden = true; tIco.setAttribute("aria-expanded", "false"); pintaTipo(); });
+        tPick.appendChild(b);
+      });
+      var up = el("button", "btn secondary pj-subir"); up.type = "button"; up.appendChild(svg("M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14")); up.appendChild(el("span", "", t("Subir un icono (.ico)")));
+      up.addEventListener("click", function () { tArch.click(); }); tPick.appendChild(up);
+    }
+    tIco.addEventListener("click", function () { tPick.hidden = !tPick.hidden; tIco.setAttribute("aria-expanded", String(!tPick.hidden)); });
+    tArch.addEventListener("change", function () {
+      var fl = tArch.files && tArch.files[0]; tArch.value = ""; if (!fl) return;
+      if (!(/^image\/(x-icon|vnd\.microsoft\.icon|png)$/.test(fl.type) || /\.(ico|png)$/i.test(fl.name))) { error.textContent = t("Ese archivo no es un icono válido (usa ICO o PNG)."); return; }
+      if (fl.size > 100 * 1024) { error.textContent = t("El icono es demasiado grande (máx. 100 KB)."); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var d = String(fr.result), ty = /\.ico$/i.test(fl.name) ? "image/x-icon" : (fl.type === "image/vnd.microsoft.icon" ? "image/vnd.microsoft.icon" : fl.type || "image/png");
+        d = d.replace(/^data:[^;,]*/, "data:" + ty);
+        if (!RE_ICO.test(d)) { error.textContent = t("Ese archivo no es un icono válido (usa ICO o PNG)."); return; }
+        error.textContent = ""; tipo.icono = d; tPick.hidden = true; pintaTipo();
+      };
+      fr.readAsDataURL(fl);
+    });
+    tFila.append(tIco, tNom); campo("Tipo de proyecto", tFila, "pj-f-tipo"); f.append(tPick, tArch); pintaTipo();
     var fecha = el("input", "f-input"); fecha.type = "date"; fecha.id = "pj-f-fecha"; fecha.min = "2000-01-01"; fecha.max = "2100-12-31"; fecha.value = edit && edit.fecha_fin ? edit.fecha_fin : "";
     var fcaja = el("div", "pj-ed-fecha"); var fq = el("button", "btn secondary", t("Quitar fecha")); fq.type = "button"; fq.hidden = !fecha.value;
     fecha.addEventListener("input", function () { fq.hidden = !fecha.value; }); fq.addEventListener("click", function () { fecha.value = ""; fq.hidden = true; });
@@ -355,8 +404,9 @@
       if (!ti) { error.textContent = A.textoError("titulo_vacio"); titulo.focus(); return; }
       for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
       var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria, importante: !!e.importante }; });
+      var tipoEnvio = tipo.nombre.trim() ? { nombre: tipo.nombre.trim(), icono: tipo.icono } : {};
       ok.disabled = true;
-      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen, aj, fecha.value) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen, aj, fecha.value)).then(function (r) {
+      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen, aj, fecha.value, tipoEnvio) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen, aj, fecha.value, tipoEnvio)).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
         tj.cerrar(); huella = ""; cargar(true);

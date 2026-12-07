@@ -160,3 +160,13 @@
 .pj-ed-fecha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pj-ed-fecha .f-input { width: auto; min-width: 170px; }
 .pj-ed-fecha [hidden] { display: none; }
+
+/* Tipo de proyecto (etiqueta con icono y nombre) */
+.pj-tipo { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--text); background: var(--subtle-hover); border: 1px solid var(--border); border-radius: 8px; max-width: 100%; }
+.pj-tipo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-tipo .pj-tipo-ico { width: 14px; height: 14px; flex: none; }
+.pj-tipo img.pj-tipo-ico { object-fit: contain; }
+.pj-tipo-det { margin-top: 2px; }
+.pj-ed-tipo { display: flex; gap: 8px; align-items: center; }
+.pj-ed-tipo .f-input { flex: 1; min-width: 0; }
+.pj-picker[hidden] { display: none; }
