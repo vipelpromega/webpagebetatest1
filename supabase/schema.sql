@@ -3746,8 +3746,21 @@ create table if not exists public.proyectos (
   creado      timestamptz not null default now(),
   actualizado timestamptz not null default now()
 );
+alter table public.proyectos add column if not exists imagen text not null default '';
+alter table public.proyectos drop constraint if exists proyectos_imagen_check;
+alter table public.proyectos add constraint proyectos_imagen_check check (char_length(imagen) <= 250000);
 alter table public.proyectos enable row level security;
 revoke all on table public.proyectos from public, anon, authenticated;
+
+-- Valida la imagen de portada: '' (sin imagen) o data URL jpeg/png/webp; devuelve null si no es válida
+create or replace function privado.limpiar_imagen(p text)
+returns text language sql immutable set search_path = '' as $f$
+  select case when p is null or p = '' then ''
+              when char_length(p) <= 250000
+                   and left(p, 40) ~ '^data:image/(jpeg|png|webp);base64,'
+                   and substr(p, position(',' in p) + 1) !~ '[^A-Za-z0-9+/=]' then p
+              else null end
+$f$;
 
 -- Limpia y valida las etapas: devuelve null si algo no es válido
 create or replace function privado.limpiar_etapas(p jsonb)
@@ -3786,13 +3799,15 @@ begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
-    select jsonb_agg(jsonb_build_object('id', p.id, 'titulo', p.titulo, 'descripcion', p.descripcion, 'categoria', p.categoria, 'etapas', p.etapas, 'actualizado', p.actualizado)
+    select jsonb_agg(jsonb_build_object('id', p.id, 'titulo', p.titulo, 'descripcion', p.descripcion, 'categoria', p.categoria, 'etapas', p.etapas, 'imagen', p.imagen, 'actualizado', p.actualizado)
                      order by p.creado desc) from public.proyectos p), '[]'::jsonb));
 end $$;
 
-create or replace function public.crear_proyecto(p_token text, p_titulo text, p_descripcion text, p_categoria text, p_etapas jsonb)
+drop function if exists public.crear_proyecto(text, text, text, text, jsonb);
+drop function if exists public.editar_proyecto(text, uuid, text, text, text, jsonb);
+create or replace function public.crear_proyecto(p_token text, p_titulo text, p_descripcion text, p_categoria text, p_etapas jsonb, p_imagen text default '')
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; t text; d text; et jsonb; n uuid;
+declare v public.usuarios; t text; d text; et jsonb; n uuid; im text;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
@@ -3805,14 +3820,16 @@ begin
   if p_categoria is null or p_categoria not in ('completado', 'en_proceso', 'pendiente', 'en_pausa') then return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
   et := privado.limpiar_etapas(coalesce(p_etapas, '[]'::jsonb));
   if et is null then return jsonb_build_object('ok', false, 'error', 'etapas'); end if;
+  im := privado.limpiar_imagen(p_imagen);
+  if im is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
   if (select count(*) from public.proyectos) >= 50 then return jsonb_build_object('ok', false, 'error', 'limite_proyectos'); end if;
-  insert into public.proyectos (titulo, descripcion, categoria, etapas) values (t, d, p_categoria, et) returning id into n;
+  insert into public.proyectos (titulo, descripcion, categoria, etapas, imagen) values (t, d, p_categoria, et, im) returning id into n;
   return jsonb_build_object('ok', true, 'id', n);
 end $$;
 
-create or replace function public.editar_proyecto(p_token text, p_id uuid, p_titulo text, p_descripcion text, p_categoria text, p_etapas jsonb)
+create or replace function public.editar_proyecto(p_token text, p_id uuid, p_titulo text, p_descripcion text, p_categoria text, p_etapas jsonb, p_imagen text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; t text; d text; et jsonb; n int;
+declare v public.usuarios; t text; d text; et jsonb; n int; im text;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
@@ -3825,7 +3842,12 @@ begin
   if p_categoria is null or p_categoria not in ('completado', 'en_proceso', 'pendiente', 'en_pausa') then return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
   et := privado.limpiar_etapas(coalesce(p_etapas, '[]'::jsonb));
   if et is null then return jsonb_build_object('ok', false, 'error', 'etapas'); end if;
-  update public.proyectos set titulo = t, descripcion = d, categoria = p_categoria, etapas = et, actualizado = now() where id = p_id;
+  if p_imagen is not null then
+    im := privado.limpiar_imagen(p_imagen);
+    if im is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
+  end if;
+  update public.proyectos set titulo = t, descripcion = d, categoria = p_categoria, etapas = et,
+         imagen = coalesce(im, imagen), actualizado = now() where id = p_id;
   get diagnostics n = row_count;
   if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   return jsonb_build_object('ok', true);
@@ -3844,7 +3866,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-revoke all on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb),
-  public.editar_proyecto(text, uuid, text, text, text, jsonb), public.borrar_proyecto(text, uuid) from public, anon, authenticated;
-grant execute on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb),
-  public.editar_proyecto(text, uuid, text, text, text, jsonb), public.borrar_proyecto(text, uuid) to anon, authenticated;
+revoke all on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb, text),
+  public.editar_proyecto(text, uuid, text, text, text, jsonb, text), public.borrar_proyecto(text, uuid) from public, anon, authenticated;
+grant execute on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb, text),
+  public.editar_proyecto(text, uuid, text, text, text, jsonb, text), public.borrar_proyecto(text, uuid) to anon, authenticated;

@@ -58,6 +58,31 @@
 
   var items = [], puedeCrear = false, filtro = "todos", huella = "", cargando = false;
 
+  // ---------- Imagen de portada (se ve con degradado de transparencia) ----------
+  var RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
+  function imgNodo(src, cls) { var i = document.createElement("img"); i.className = cls; i.alt = ""; i.decoding = "async"; i.draggable = false; i.src = src; return i; }
+  // Reduce la imagen (máx. 720 px de ancho, JPEG) para que quepa en la base de datos
+  function reducir(fl) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onerror = function () { rej(); };
+      fr.onload = function () {
+        var im = new Image();
+        im.onerror = function () { rej(); };
+        im.onload = function () {
+          var k = Math.min(1, 720 / im.naturalWidth), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+          var c = document.createElement("canvas"); c.width = w; c.height = h;
+          var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+          var q = 0.8, d = c.toDataURL("image/jpeg", q);
+          while (d.length > 240000 && q > 0.3) { q -= 0.1; d = c.toDataURL("image/jpeg", q); }
+          if (d.length > 240000 || !RE_IMG.test(d)) rej(); else res(d);
+        };
+        im.src = String(fr.result);
+      };
+      fr.readAsDataURL(fl);
+    });
+  }
+
   // ---------- Lista ----------
   function media(et) { if (!et.length) return null; return Math.round(et.reduce(function (a, e) { return a + (Number(e.progreso) || 0); }, 0) / et.length); }
   function barra(p, cat) { var b = el("div", "pj-barra pj-" + cat); b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(p)); var i = el("span"); i.style.width = p + "%"; b.appendChild(i); return b; }
@@ -65,6 +90,7 @@
   function tarjeta(pr) {
     var cat = CATS[pr.categoria] ? pr.categoria : "pendiente";
     var c = el("article", "pj-card pj-g-" + cat);
+    if (pr.imagen && RE_IMG.test(pr.imagen)) { c.classList.add("pj-con-img"); c.appendChild(imgNodo(pr.imagen, "pj-img")); }
     var cab = el("div", "pj-cab");
     cab.appendChild(el("h3", "pj-titulo", pr.titulo));
     var mProg = media(pr.etapas || []);
@@ -137,6 +163,7 @@
   function abrirDetalle(pr) {
     var cat = CATS[pr.categoria] ? pr.categoria : "pendiente", m = media(pr.etapas || []), prog = m === null ? 0 : m;
     var d = el("div", "pj-det");
+    if (pr.imagen && RE_IMG.test(pr.imagen)) d.appendChild(imgNodo(pr.imagen, "pj-det-img"));
     var cab = el("div", "pj-det-cab");
     cab.appendChild(estadoIcono(cat, prog, "pj-est-gr pj-" + cat));
     var tx = el("div", "pj-det-tx"); tx.append(el("span", "pj-det-cat pj-t-" + cat, t(CATS[cat])), el("span", "pj-det-pct", prog + "%"));
@@ -182,6 +209,23 @@
     var desc = el("textarea", "tarjeta-area"); desc.id = "pj-f-desc"; desc.rows = 3; desc.maxLength = 1000; campo("Descripción", desc, "pj-f-desc");
     var cont = el("div", "tarjeta-cont"); f.appendChild(cont);
     function pc() { cont.textContent = desc.value.length + " / 1000"; } desc.addEventListener("input", pc);
+
+    var imagen = edit && edit.imagen && RE_IMG.test(edit.imagen) ? edit.imagen : "";
+    f.appendChild(el("div", "f-label", t("Imagen")));
+    var imgFila = el("div", "pj-ed-imgfila"), imgVista = el("div", "pj-ed-imgvista");
+    var imgElegir = el("button", "btn secondary"); imgElegir.type = "button"; imgElegir.append(svg("M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"), el("span", "", t("Elegir imagen")));
+    var imgQuitar = el("button", "btn secondary"); imgQuitar.type = "button"; imgQuitar.textContent = t("Quitar imagen");
+    var imgArchivo = el("input"); imgArchivo.type = "file"; imgArchivo.accept = "image/png,image/jpeg,image/webp,image/gif"; imgArchivo.className = "sr-only"; imgArchivo.tabIndex = -1; imgArchivo.setAttribute("aria-hidden", "true");
+    function pintaImg() { imgVista.replaceChildren(); if (imagen) imgVista.appendChild(imgNodo(imagen, "pj-ed-img")); else imgVista.appendChild(el("span", "nota", t("Sin imagen"))); imgQuitar.hidden = !imagen; }
+    imgElegir.addEventListener("click", function () { imgArchivo.click(); });
+    imgQuitar.addEventListener("click", function () { imagen = ""; pintaImg(); });
+    imgArchivo.addEventListener("change", function () {
+      var fl = imgArchivo.files && imgArchivo.files[0]; imgArchivo.value = ""; if (!fl) return;
+      if (!/^image\/(png|jpeg|webp|gif)$/.test(fl.type)) { error.textContent = A.textoError("imagen"); return; }
+      reducir(fl).then(function (d) { error.textContent = ""; imagen = d; pintaImg(); }, function () { error.textContent = A.textoError("imagen"); });
+    });
+    imgFila.append(imgVista, el("div", "pj-ed-imgbtn")); imgFila.lastChild.append(imgElegir, imgQuitar);
+    f.append(imgFila, imgArchivo); pintaImg();
 
     f.appendChild(el("div", "f-label", t("Categoría")));
     var seg = el("div", "me-seg pj-cat"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", t("Categoría"));
@@ -275,7 +319,7 @@
       for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
       var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria, importante: !!e.importante }; });
       ok.disabled = true;
-      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos) : A.crearProyecto(ti, desc.value.trim(), categoria, datos)).then(function (r) {
+      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen)).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
         tj.cerrar(); huella = ""; cargar(true);
