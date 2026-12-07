@@ -153,3 +153,10 @@
 .pj-img, .pj-det-img, .pj-ed-img { overflow: hidden; }
 .pj-i { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .pj-ed-img { display: block; width: 100%; height: 100%; }
+
+.pj-det-fecha { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); position: relative; }
+.pj-det-fecha strong { color: var(--text); font-weight: 600; }
+.pj-det-fecha svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pj-ed-fecha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pj-ed-fecha .f-input { width: auto; min-width: 170px; }
+.pj-ed-fecha [hidden] { display: none; }

@@ -86,6 +86,12 @@
     });
   }
 
+  function fechaTexto(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if (!m) return "";
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), l = document.documentElement.lang || navigator.language || "es";
+    try { return d.toLocaleDateString(l, { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return s; }
+  }
+
   // ---------- Lista ----------
   function media(et) { if (!et.length) return null; return Math.round(et.reduce(function (a, e) { return a + (Number(e.progreso) || 0); }, 0) / et.length); }
   function barra(p, cat) { var b = el("div", "pj-barra pj-" + cat); b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(p)); var i = el("span"); i.style.width = p + "%"; b.appendChild(i); return b; }
@@ -172,6 +178,7 @@
     var tx = el("div", "pj-det-tx"); tx.append(el("span", "pj-det-cat pj-t-" + cat, t(CATS[cat])), el("span", "pj-det-pct", prog + "%"));
     cab.append(tx); d.appendChild(cab);
     d.appendChild(barra(prog, cat));
+    if (pr.fecha_fin) { var ff = el("div", "pj-det-fecha"); ff.append(svg("M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"), el("span", "", t("Finalización aproximada:") + " "), el("strong", "", fechaTexto(pr.fecha_fin))); d.appendChild(ff); }
     d.appendChild(el("h3", "pj-det-h", t("Descripción")));
     d.appendChild(el("p", "pj-det-desc" + (pr.descripcion ? "" : " nota"), pr.descripcion || t("Sin descripción.")));
     var desp = el("button", "pj-desp"); desp.type = "button"; desp.setAttribute("aria-expanded", "false");
@@ -213,6 +220,10 @@
     var cont = el("div", "tarjeta-cont"); f.appendChild(cont);
     function pc() { cont.textContent = desc.value.length + " / 1000"; } desc.addEventListener("input", pc);
 
+    var fecha = el("input", "f-input"); fecha.type = "date"; fecha.id = "pj-f-fecha"; fecha.min = "2000-01-01"; fecha.max = "2100-12-31"; fecha.value = edit && edit.fecha_fin ? edit.fecha_fin : "";
+    var fcaja = el("div", "pj-ed-fecha"); var fq = el("button", "btn secondary", t("Quitar fecha")); fq.type = "button"; fq.hidden = !fecha.value;
+    fecha.addEventListener("input", function () { fq.hidden = !fecha.value; }); fq.addEventListener("click", function () { fecha.value = ""; fq.hidden = true; });
+    fcaja.append(fecha, fq); campo("Fecha aproximada de finalización", fcaja, "pj-f-fecha");
     var imagen = edit && edit.imagen && RE_IMG.test(edit.imagen) ? edit.imagen : "";
     f.appendChild(el("div", "f-label", t("Imagen")));
     var imgFila = el("div", "pj-ed-imgfila"), imgVista = el("div", "pj-ed-imgvista");
@@ -345,7 +356,7 @@
       for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
       var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria, importante: !!e.importante }; });
       ok.disabled = true;
-      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen, aj) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen, aj)).then(function (r) {
+      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen, aj, fecha.value) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen, aj, fecha.value)).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
         tj.cerrar(); huella = ""; cargar(true);
