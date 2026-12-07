@@ -499,8 +499,10 @@
     categoria: "Elige una categoría válida.",
     etapas: "Alguna etapa no es válida (nombre de hasta 40 caracteres, progreso de 0 a 100 e icono válido; máx. 20 etapas).",
     tipo: "Los tipos de proyecto no son válidos (máximo 8, con nombres de hasta 30 caracteres).",
-    fecha: "La fecha de finalización no es válida.",
+    fecha: "La fecha no es válida.",
     imagen: "La imagen del proyecto no es válida (usa JPG, PNG o WebP).",
+    fecha_orden: "La fecha de fin no puede ser anterior a la de inicio.",
+    limite_eventos: "Se alcanzó el máximo de eventos (50). Borra alguno antes de crear otro.",
     limite_proyectos: "Se alcanzó el máximo de proyectos (50). Borra alguno antes de crear otro.",
     titulo_largo: "El título es demasiado largo (máx. 80 caracteres).",
     demasiados: "Has enviado demasiados mensajes seguidos. Espera un minuto.",
@@ -613,6 +615,10 @@
   function listarProyectos() { return conSesion("listar_proyectos", {}); }
   function crearProyecto(titulo, descripcion, categoria, etapas, imagen, ajuste, fechaFin, tipos) { return conSesion("crear_proyecto", { p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen || "", p_ajuste: ajuste || null, p_fecha_fin: fechaFin || "", p_tipos: tipos || [] }); }
   function editarProyecto(id, titulo, descripcion, categoria, etapas, imagen, ajuste, fechaFin, tipos) { return conSesion("editar_proyecto", { p_id: id, p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen == null ? "" : imagen, p_ajuste: ajuste || null, p_fecha_fin: fechaFin || "", p_tipos: tipos || [] }); }
+  function listarEventos() { return conSesion("listar_eventos", {}); }
+  function crearEvento(d) { return conSesion("crear_evento", { p_titulo: d.titulo, p_descripcion: d.descripcion || "", p_categoria: d.categoria, p_inicio: d.inicio, p_fin: d.fin, p_imagen: d.imagen || "", p_ajuste: d.ajuste || null }); }
+  function editarEvento(id, d) { return conSesion("editar_evento", { p_id: id, p_titulo: d.titulo, p_descripcion: d.descripcion || "", p_categoria: d.categoria, p_inicio: d.inicio, p_fin: d.fin, p_imagen: d.imagen == null ? "" : d.imagen, p_ajuste: d.ajuste || null }); }
+  function borrarEvento(id) { return conSesion("borrar_evento", { p_id: id }); }
   function borrarProyecto(id) { return conSesion("borrar_proyecto", { p_id: id }); }
   function listarTemporizadores() { return conSesion("listar_temporizadores", {}); }
   function obtenerTemporizador(id) { return conSesion("obtener_temporizador", { p_id: id }); }
@@ -876,7 +882,7 @@
     votarEncuesta: votarEncuesta,
     retirarEncuesta: retirarEncuesta,
     encuestaSinVotar: encuestaSinVotar,
-    listarProyectos: listarProyectos, crearProyecto: crearProyecto, editarProyecto: editarProyecto, borrarProyecto: borrarProyecto,
+    listarProyectos: listarProyectos, crearProyecto: crearProyecto, editarProyecto: editarProyecto, borrarProyecto: borrarProyecto, listarEventos: listarEventos, crearEvento: crearEvento, editarEvento: editarEvento, borrarEvento: borrarEvento,
     listarTemporizadores: listarTemporizadores, obtenerTemporizador: obtenerTemporizador,
     crearTemporizador: crearTemporizador, editarTemporizador: editarTemporizador, marcarTemporizadorImportante: marcarTemporizadorImportante, temporizadoresImportantes: temporizadoresImportantes,
     musicaObtener: musicaObtener, musicaConfig: musicaConfig, colaListar: colaListar, colaAgregar: colaAgregar, colaDecidir: colaDecidir, colaQuitar: colaQuitar, colaAudio: colaAudio, colaReproducida: colaReproducida, musicaReproduccion: musicaReproduccion, musicaAgregar: musicaAgregar, musicaBorrar: musicaBorrar, musicaAudio: musicaAudio, musicaMarcas: musicaMarcas, borrarTemporizador: borrarTemporizador,

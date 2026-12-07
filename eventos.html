@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/fondos.css">
   <link rel="stylesheet" href="css/temporizadores.css">
   <link rel="stylesheet" href="css/proyectos.css">
+  <link rel="stylesheet" href="css/eventos-lista.css">
   <link rel="stylesheet" href="css/latidos.css">
 </head>
 <body class="eventos-ancho" data-acceso="miembro">
@@ -103,9 +104,26 @@
 
       </section>
 
-      <section class="card vista" id="vista-eventos" aria-label="Eventos" hidden>
-        <h2>Eventos</h2>
-        <p class="nota">Todavía no hay eventos.</p>
+      <section class="vista" id="vista-eventos" aria-label="Eventos" hidden>
+        <div class="tz-barra">
+          <div class="pj-filtros me-seg" id="ev-filtros" role="group" aria-label="Filtrar por categoría">
+            <button type="button" data-cat="todos" aria-pressed="true">Todos</button>
+            <button type="button" data-cat="proximamente" aria-pressed="false">Próximamente</button>
+            <button type="button" data-cat="en_curso" aria-pressed="false">En curso</button>
+            <button type="button" data-cat="en_desarrollo" aria-pressed="false">En desarrollo</button>
+            <button type="button" data-cat="planificacion" aria-pressed="false">Planificación</button>
+            <button type="button" data-cat="en_evaluacion" aria-pressed="false">En evaluación</button>
+            <button type="button" data-cat="suspendido" aria-pressed="false">Suspendido</button>
+            <button type="button" data-cat="finalizado" aria-pressed="false">Finalizado</button>
+          </div>
+          <div class="tz-acciones">
+            <button type="button" class="panel-icono tz-nuevo" id="ev-nuevo" hidden aria-label="Crear evento" data-tooltip="Crear evento">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="ev-lista" id="ev-lista" aria-live="polite"></div>
+        <p class="nota tz-vacio" id="ev-vacio" hidden>Todavía no hay eventos.</p>
       </section>
 
       <section class="vista" id="vista-proyectos" aria-label="Proyectos" hidden>
@@ -175,6 +193,7 @@
   <script src="js/musica-cola.js"></script>
   <script src="js/temporizadores.js"></script>
   <script src="js/proyectos.js"></script>
+  <script src="js/eventos-lista.js"></script>
   <script src="js/preferencias.js"></script>
 </body>
 </html>

@@ -3963,3 +3963,116 @@ revoke all on function public.listar_proyectos(text), public.crear_proyecto(text
   public.editar_proyecto(text, uuid, text, text, text, jsonb, text, jsonb, text, jsonb), public.borrar_proyecto(text, uuid) from public, anon, authenticated;
 grant execute on function public.listar_proyectos(text), public.crear_proyecto(text, text, text, text, jsonb, text, jsonb, text, jsonb),
   public.editar_proyecto(text, uuid, text, text, text, jsonb, text, jsonb, text, jsonb), public.borrar_proyecto(text, uuid) to anon, authenticated;
+
+
+-- =====================================================================
+--  EVENTOS (Eventos → Eventos)
+--  Los ve cualquier cuenta con sesión; solo fundadores y @yauyo (privado.puede_eventos) crean, editan o borran.
+--  Cada evento: título, descripción, imagen (con encuadre), categoría y fechas de inicio y fin (con hora).
+-- =====================================================================
+create table if not exists public.eventos (
+  id            uuid primary key default gen_random_uuid(),
+  titulo        text not null check (char_length(titulo) between 1 and 80),
+  descripcion   text not null default '' check (char_length(descripcion) <= 1000),
+  categoria     text not null check (categoria in ('proximamente', 'en_curso', 'finalizado', 'en_desarrollo', 'planificacion', 'en_evaluacion', 'suspendido')),
+  inicio        timestamptz not null,
+  fin           timestamptz not null,
+  imagen        text not null default '' check (char_length(imagen) <= 250000),
+  imagen_ajuste jsonb not null default '{"x":50,"y":50,"zoom":100}'::jsonb,
+  creado        timestamptz not null default now(),
+  actualizado   timestamptz not null default now(),
+  check (fin >= inicio)
+);
+alter table public.eventos enable row level security;
+revoke all on table public.eventos from public, anon, authenticated;
+
+create or replace function public.listar_eventos(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
+    select jsonb_agg(jsonb_build_object('id', e.id, 'titulo', e.titulo, 'descripcion', e.descripcion, 'categoria', e.categoria,
+                                        'inicio', e.inicio, 'fin', e.fin, 'imagen', e.imagen, 'ajuste', e.imagen_ajuste, 'actualizado', e.actualizado)
+                     order by e.inicio desc, e.creado desc) from public.eventos e), '[]'::jsonb));
+end $$;
+
+create or replace function public.crear_evento(p_token text, p_titulo text, p_descripcion text, p_categoria text,
+                                               p_inicio timestamptz, p_fin timestamptz, p_imagen text default '', p_ajuste jsonb default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text; d text; im text; aj jsonb; n uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  t := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if t = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(t) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  d := btrim(coalesce(p_descripcion, ''));
+  if char_length(d) > 1000 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
+  if p_categoria is null or p_categoria not in ('proximamente', 'en_curso', 'finalizado', 'en_desarrollo', 'planificacion', 'en_evaluacion', 'suspendido') then
+    return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
+  if p_inicio is null or p_fin is null or p_inicio < timestamptz '2000-01-01' or p_fin > timestamptz '2101-01-01' then
+    return jsonb_build_object('ok', false, 'error', 'fecha'); end if;
+  if p_fin < p_inicio then return jsonb_build_object('ok', false, 'error', 'fecha_orden'); end if;
+  im := privado.limpiar_imagen(p_imagen);
+  if im is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
+  aj := privado.limpiar_ajuste(p_ajuste);
+  if aj is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
+  if (select count(*) from public.eventos) >= 50 then return jsonb_build_object('ok', false, 'error', 'limite_eventos'); end if;
+  insert into public.eventos (titulo, descripcion, categoria, inicio, fin, imagen, imagen_ajuste) values (t, d, p_categoria, p_inicio, p_fin, im, aj) returning id into n;
+  return jsonb_build_object('ok', true, 'id', n);
+end $$;
+
+-- p_imagen: null = conservar, '' = quitar; p_ajuste: null = conservar
+create or replace function public.editar_evento(p_token text, p_id uuid, p_titulo text, p_descripcion text, p_categoria text,
+                                                p_inicio timestamptz, p_fin timestamptz, p_imagen text default null, p_ajuste jsonb default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text; d text; im text; aj jsonb; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  t := btrim(regexp_replace(coalesce(p_titulo, ''), '[\x00-\x1F\x7F]', ' ', 'g'));
+  if t = '' then return jsonb_build_object('ok', false, 'error', 'titulo_vacio'); end if;
+  if char_length(t) > 80 then return jsonb_build_object('ok', false, 'error', 'titulo_largo'); end if;
+  d := btrim(coalesce(p_descripcion, ''));
+  if char_length(d) > 1000 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
+  if p_categoria is null or p_categoria not in ('proximamente', 'en_curso', 'finalizado', 'en_desarrollo', 'planificacion', 'en_evaluacion', 'suspendido') then
+    return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
+  if p_inicio is null or p_fin is null or p_inicio < timestamptz '2000-01-01' or p_fin > timestamptz '2101-01-01' then
+    return jsonb_build_object('ok', false, 'error', 'fecha'); end if;
+  if p_fin < p_inicio then return jsonb_build_object('ok', false, 'error', 'fecha_orden'); end if;
+  if p_imagen is not null then
+    im := privado.limpiar_imagen(p_imagen);
+    if im is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
+  end if;
+  if p_ajuste is not null then
+    aj := privado.limpiar_ajuste(p_ajuste);
+    if aj is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
+  end if;
+  update public.eventos set titulo = t, descripcion = d, categoria = p_categoria, inicio = p_inicio, fin = p_fin,
+         imagen = coalesce(im, imagen), imagen_ajuste = coalesce(aj, imagen_ajuste), actualizado = now() where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.borrar_evento(p_token text, p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; n int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.eventos where id = p_id;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb),
+  public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb), public.borrar_evento(text, uuid) from public, anon, authenticated;
+grant execute on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb),
+  public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb), public.borrar_evento(text, uuid) to anon, authenticated;

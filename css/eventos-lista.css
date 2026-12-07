@@ -1,0 +1,40 @@
+/* Eventos → Eventos: tarjetas como las de la lista vertical de Temporizadores */
+#ev-filtros { flex-wrap: wrap; }
+#ev-filtros button { height: 30px; }
+.ev-lista { display: flex; flex-direction: column; gap: 14px; }
+.ev-card {
+  position: relative; display: flex; align-items: center; min-height: 104px; box-sizing: border-box; overflow: hidden; isolation: isolate; cursor: pointer; color: #fff;
+  border: 1px solid #3F3F3F; border-radius: 10px; background: linear-gradient(90deg, #0a0a0a 55%, #0e1510); font-family: 'Inter', sans-serif;
+  transition: transform .25s var(--ease-out, ease), border-color .2s, box-shadow .25s;
+}
+.ev-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.ev-card:active { transform: scale(.99); }
+.ev-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* imagen a la derecha, desvaneciéndose hacia la izquierda */
+.ev-fondo { position: absolute; top: 0; bottom: 0; right: 0; left: 35%; z-index: -1; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); opacity: .8; }
+.ev-fondo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .45)); }
+.ev-i { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; will-change: transform; }
+.ev-cont { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 130px 12px 16px; min-width: 0; width: 100%; box-sizing: border-box; }
+.ev-titulo { font-size: 15px; font-weight: 600; line-height: 1.3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-desc { font-size: 13px; line-height: 1.35; color: rgba(255, 255, 255, .7); max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ev-fechas { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 2px; font-size: 12px; color: rgba(255, 255, 255, .6); }
+.ev-fecha b { font-weight: 500; color: rgba(255, 255, 255, .8); }
+.ev-chip { position: absolute; right: 14px; bottom: 10px; padding: 2px 10px; font-size: 12px; font-weight: 500; border-radius: 999px; color: #fff; white-space: nowrap; background: #6d6d6d; }
+.ev-chip-proximamente { background: #b7791f; } .ev-chip-en_curso { background: #2e9d5b; } .ev-chip-finalizado { background: #6d6d6d; }
+.ev-chip-en_desarrollo { background: var(--accent-bg, var(--accent)); color: var(--on-accent, #fff); } .ev-chip-planificacion { background: #7b4fc4; }
+.ev-chip-en_evaluacion { background: #d46b08; } .ev-chip-suspendido { background: #d13438; }
+@media (max-width: 560px) { .ev-cont { padding-right: 16px; padding-bottom: 40px; } }
+
+/* detalle */
+.ev-det { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; padding-right: 2px; }
+.ev-det-img { flex: none; height: 150px; border-radius: 10px; overflow: hidden; pointer-events: none; margin-bottom: -40px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%); mask-image: linear-gradient(to bottom, #000 25%, transparent 100%); }
+.ev-det-cab { position: relative; display: flex; }
+.ev-det-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ev-det-f { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--subtle); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.ev-det-desc { margin: 0; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-ed-imgvista { height: 140px; }
+.ev-ed-img { display: block; width: 100%; height: 100%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); }
+.ev-form .tz-f-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
