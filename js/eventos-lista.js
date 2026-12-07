@@ -13,6 +13,12 @@
   var RE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
   var CATS = { proximamente: "Próximamente", en_curso: "En curso", finalizado: "Finalizado", en_desarrollo: "En desarrollo", planificacion: "Planificación", en_evaluacion: "En evaluación", suspendido: "Suspendido" };
+  var ICONOS = {
+    proximamente: "M12 7v5l3 2|M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", en_curso: "M8 5.5v13l11-6.5z", en_desarrollo: "M8.5 7L3.5 12l5 5|M15.5 7l5 5-5 5|M13.5 5l-3 14",
+    planificacion: "M9 4h6v3H9z|M7 5.5H5.5V20h13V5.5H17|M8.5 12h7M8.5 16h5", en_evaluacion: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M16.5 16.5L21 21",
+    suspendido: "M9 5v14M15 5v14", finalizado: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M8 12.5l3 3 5-6"
+  };
+  function chip(cat) { var c = el("span", "ev-chip ev-chip-" + cat); c.appendChild(svg(ICONOS[cat], "ev-chip-ico")); c.appendChild(el("span", "", t(CATS[cat]))); return c; }
   var ORDEN = ["proximamente", "en_curso", "en_desarrollo", "planificacion", "en_evaluacion", "suspendido", "finalizado"];
   var items = [], puedeCrear = false, filtro = "todos", huella = "", cargando = false, detalleAbierto = null;
 
@@ -22,6 +28,7 @@
     var loc = window.I18n && window.I18n.locale ? window.I18n.locale() : "es-ES";
     try { return d.toLocaleString(loc, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (e) { return d.toLocaleString(); }
   }
+  function soloFecha(iso) { var d = new Date(iso); return isNaN(d) ? "" : pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear(); }
   function aLocal(iso) { var d = new Date(iso); return isNaN(d) ? { f: "", h: "" } : { f: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()), h: pad(d.getHours()) + ":" + pad(d.getMinutes()) }; }
   function deLocal(f, h) { var p = (f || "").split("-").map(Number), q = (h || "").split(":").map(Number); if (p.length < 3 || q.length < 2 || p.some(isNaN) || q.some(isNaN)) return null; var d = new Date(p[0], p[1] - 1, p[2], q[0], q[1], 0); return isNaN(d) ? null : d; }
 
@@ -55,12 +62,9 @@
     var cont = el("div", "ev-cont");
     cont.appendChild(el("span", "ev-titulo", ev.titulo));
     if (ev.descripcion) cont.appendChild(el("span", "ev-desc", ev.descripcion));
-    var fs = el("div", "ev-fechas");
-    var f1 = el("span", "ev-fecha"); f1.append(el("b", "", t("Inicio:")), document.createTextNode(" " + fechaHora(ev.inicio)));
-    var f2 = el("span", "ev-fecha"); f2.append(el("b", "", t("Fin:")), document.createTextNode(" " + fechaHora(ev.fin)));
-    fs.append(f1, f2); cont.appendChild(fs);
     c.appendChild(cont);
-    c.appendChild(el("span", "ev-chip ev-chip-" + cat, t(CATS[cat])));
+    c.appendChild(chip(cat));
+    var rg = el("span", "ev-rango", soloFecha(ev.inicio) + " - " + soloFecha(ev.fin)); rg.title = t("Inicio:") + " " + fechaHora(ev.inicio) + " · " + t("Fin:") + " " + fechaHora(ev.fin); c.appendChild(rg);
     c.addEventListener("click", function () { abrirDetalle(ev); });
     c.addEventListener("keydown", function (e) { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirDetalle(ev); } });
     c.addEventListener("contextmenu", function (e) { if (!puedeCrear) { cerrarMenu(); return; } e.preventDefault(); abrirMenu(e, ev); });
@@ -81,7 +85,7 @@
     function llenar() {
       d.replaceChildren(); var cat = CATS[ev.categoria] ? ev.categoria : "proximamente";
       if (ev.imagen && RE_IMG.test(ev.imagen)) d.appendChild(imgNodo(ev.imagen, "ev-det-img", ev.ajuste));
-      var cab = el("div", "ev-det-cab"); cab.appendChild(el("span", "ev-chip ev-chip-" + cat, t(CATS[cat]))); d.appendChild(cab);
+      var cab = el("div", "ev-det-cab"); cab.appendChild(chip(cat)); d.appendChild(cab);
       var fs = el("div", "ev-det-fechas");
       [["Inicio:", ev.inicio], ["Fin:", ev.fin]].forEach(function (p) { var b = el("div", "ev-det-f"); b.append(el("span", "nota", t(p[0]).replace(/:$/, "")), el("strong", "", fechaHora(p[1]))); fs.appendChild(b); });
       d.appendChild(fs);
