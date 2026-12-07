@@ -6,10 +6,7 @@
 .pj-card { display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px; background: var(--surface, var(--subtle)); border: 1px solid var(--border); border-radius: 12px; }
 .pj-cab { display: flex; align-items: flex-start; gap: 8px; }
 .pj-titulo { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.pj-acc { display: flex; gap: 2px; margin: -4px -6px 0 0; }
-.pj-btn { width: 30px; height: 30px; }
-.pj-btn svg, .pj-ed-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pj-btn.pj-seguro { color: #c42b1c; background: color-mix(in srgb, #c42b1c 14%, transparent); }
+.pj-ed-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pj-chip { flex: none; padding: 2px 9px; font-size: 12px; font-weight: 500; border-radius: 999px; color: #fff; white-space: nowrap; }
 .pj-chip.pj-completado { background: #2e9d5b; } .pj-chip.pj-en_proceso { background: var(--accent-bg, var(--accent)); color: var(--on-accent, #fff); }
 .pj-chip.pj-pendiente { background: #d13438; } .pj-chip.pj-en_pausa { background: #7b7b7b; }

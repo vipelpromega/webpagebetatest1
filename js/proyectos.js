@@ -113,6 +113,53 @@
   function media(et) { if (!et.length) return null; return Math.round(et.reduce(function (a, e) { return a + (Number(e.progreso) || 0); }, 0) / et.length); }
   function barra(p, cat) { var b = el("div", "pj-barra pj-" + cat); b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(p)); var i = el("span"); i.style.width = p + "%"; b.appendChild(i); return b; }
 
+  // ---------- Menú del clic derecho ----------
+  var menu = null;
+  function cerrarMenu() { if (menu) { menu.remove(); menu = null; } }
+  function confirmarBorrado(pr) {
+    var cont = el("div", "tarjeta-form");
+    cont.appendChild(el("p", "nota tarjeta-desc", t("Se borrará para todos y no se puede deshacer.") + " «" + pr.titulo + "»"));
+    var err = el("p", "f-error"); err.setAttribute("role", "alert");
+    var no = el("button", "btn secondary", t("Cancelar")); no.type = "button";
+    var si = el("button", "btn danger", t("Borrar")); si.type = "button";
+    var fila = el("div", "clave-botones"); fila.append(no, si); cont.append(err, fila);
+    var tj = window.Tarjeta.abrir("¿Borrar este proyecto?", cont, no);
+    no.addEventListener("click", tj.cerrar);
+    si.addEventListener("click", function () {
+      si.disabled = true;
+      A.borrarProyecto(pr.id).then(function (r) {
+        if (!r || !r.ok) { si.disabled = false; err.textContent = A.textoError(r && r.error); return; }
+        tj.cerrar(); huella = ""; cargar(true);
+      }, function () { si.disabled = false; err.textContent = t("Ocurrió un error. Inténtalo de nuevo."); });
+    });
+  }
+  function abrirMenu(ev, pr) {
+    cerrarMenu();
+    var m = el("div", "tz-menu"); m.setAttribute("role", "menu");
+    function op(txt, icono, fn, peligro) {
+      var b = el("button", "tz-menu-op" + (peligro ? " peligro" : "")); b.type = "button"; b.setAttribute("role", "menuitem");
+      b.appendChild(svg(icono)); b.appendChild(el("span", "", t(txt)));
+      b.addEventListener("click", function () { cerrarMenu(); fn(); }); m.appendChild(b); return b;
+    }
+    var primero = op("Editar", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z|M13.5 6.5l4 4", function () { abrirEditor(pr); });
+    op("Eliminar", "M4 7h16|M9 7V4h6v3|M6.5 7l1 13h9l1-13|M10 11v6M14 11v6", function () { confirmarBorrado(pr); }, true);
+    document.body.appendChild(m); menu = m;
+    var x = ev.clientX || 20, y = ev.clientY || 20;
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + "px";
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + "px";
+    primero.focus();
+  }
+  document.addEventListener("pointerdown", function (e) { if (menu && !menu.contains(e.target)) cerrarMenu(); }, true);
+  window.addEventListener("scroll", cerrarMenu, true); window.addEventListener("resize", cerrarMenu); window.addEventListener("blur", cerrarMenu);
+  document.addEventListener("keydown", function (e) {
+    if (!menu) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarMenu(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); var ops = Array.prototype.slice.call(menu.querySelectorAll("button")), i = ops.indexOf(document.activeElement);
+      ops[(i + (e.key === "ArrowDown" ? 1 : ops.length - 1)) % ops.length].focus();
+    }
+  }, true);
+
   var detalleAbierto = null;   // tarjeta flotante abierta, para actualizarla en tiempo real
 
   function tarjeta(pr) {
@@ -123,20 +170,9 @@
     cab.appendChild(el("h3", "pj-titulo", pr.titulo));
     var mProg = media(pr.etapas || []);
     var chip = el("span", "pj-chip pj-" + cat); chip.append(estadoIcono(cat, mProg === null ? 0 : mProg, "pj-est-chip"), document.createTextNode(t(CATS[cat]))); cab.appendChild(chip);
-    if (puedeCrear) {
-      var acc = el("div", "pj-acc");
-      var ed = el("button", "panel-icono pj-btn"); ed.type = "button"; ed.setAttribute("aria-label", t("Editar")); ed.title = t("Editar"); ed.appendChild(svg("M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z|M14 6l4 4"));
-      ed.addEventListener("click", function () { abrirEditor(pr); });
-      var bo = el("button", "panel-icono pj-btn"); bo.type = "button"; bo.setAttribute("aria-label", t("Eliminar")); bo.title = t("Eliminar"); bo.appendChild(svg("M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"));
-      var seguro = false, tm = null;
-      bo.addEventListener("click", function () {
-        if (!seguro) { seguro = true; bo.classList.add("pj-seguro"); bo.title = t("Pulsa otra vez para eliminar"); tm = setTimeout(function () { seguro = false; bo.classList.remove("pj-seguro"); bo.title = t("Eliminar"); }, 3500); return; }
-        clearTimeout(tm); bo.disabled = true;
-        A.borrarProyecto(pr.id).then(function (r) { if (!r || !r.ok) { bo.disabled = false; aviso(r); } else cargar(true); }, function () { bo.disabled = false; });
-      });
-      acc.append(ed, bo); cab.appendChild(acc);
-    }
     c.appendChild(cab);
+    // Clic derecho (solo quien puede crear): menú con Editar y Eliminar, igual que en los temporizadores
+    c.addEventListener("contextmenu", function (e) { if (!puedeCrear) { cerrarMenu(); return; } e.preventDefault(); abrirMenu(e, pr); });
     c.classList.add("pj-clic"); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", pr.titulo);
     c.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".pj-acc")) return; abrirDetalle(pr); });
     c.addEventListener("keydown", function (e) { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirDetalle(pr); } });
