@@ -60,7 +60,10 @@
 
   // ---------- Imagen de portada (se ve con degradado de transparencia) ----------
   var RE_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
-  function imgNodo(src, cls) { var i = document.createElement("img"); i.className = cls; i.alt = ""; i.decoding = "async"; i.draggable = false; i.src = src; return i; }
+  function imgNodo(src, cls, aj) { var w = el("div", cls), i = document.createElement("img"); i.className = "pj-i"; i.alt = ""; i.decoding = "async"; i.draggable = false; i.src = src; ajustar(i, aj); w.appendChild(i); return w; }
+  // Encuadre: x e y (0-100) son el punto de la imagen que se mantiene a la vista; zoom 100-300 %
+  function ajuste(a) { a = a || {}; function n(v, d, lo, hi) { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; } return { x: n(a.x, 50, 0, 100), y: n(a.y, 50, 0, 100), zoom: n(a.zoom, 100, 100, 300) }; }
+  function ajustar(i, a) { a = ajuste(a); i.style.objectPosition = a.x + "% " + a.y + "%"; i.style.transformOrigin = a.x + "% " + a.y + "%"; i.style.transform = a.zoom > 100 ? "scale(" + (a.zoom / 100) + ")" : ""; }
   // Reduce la imagen (máx. 720 px de ancho, JPEG) para que quepa en la base de datos
   function reducir(fl) {
     return new Promise(function (res, rej) {
@@ -90,7 +93,7 @@
   function tarjeta(pr) {
     var cat = CATS[pr.categoria] ? pr.categoria : "pendiente";
     var c = el("article", "pj-card pj-g-" + cat);
-    if (pr.imagen && RE_IMG.test(pr.imagen)) { c.classList.add("pj-con-img"); c.appendChild(imgNodo(pr.imagen, "pj-img")); }
+    if (pr.imagen && RE_IMG.test(pr.imagen)) { c.classList.add("pj-con-img"); c.appendChild(imgNodo(pr.imagen, "pj-img", pr.ajuste)); }
     var cab = el("div", "pj-cab");
     cab.appendChild(el("h3", "pj-titulo", pr.titulo));
     var mProg = media(pr.etapas || []);
@@ -163,7 +166,7 @@
   function abrirDetalle(pr) {
     var cat = CATS[pr.categoria] ? pr.categoria : "pendiente", m = media(pr.etapas || []), prog = m === null ? 0 : m;
     var d = el("div", "pj-det");
-    if (pr.imagen && RE_IMG.test(pr.imagen)) d.appendChild(imgNodo(pr.imagen, "pj-det-img"));
+    if (pr.imagen && RE_IMG.test(pr.imagen)) d.appendChild(imgNodo(pr.imagen, "pj-det-img", pr.ajuste));
     var cab = el("div", "pj-det-cab");
     cab.appendChild(estadoIcono(cat, prog, "pj-est-gr pj-" + cat));
     var tx = el("div", "pj-det-tx"); tx.append(el("span", "pj-det-cat pj-t-" + cat, t(CATS[cat])), el("span", "pj-det-pct", prog + "%"));
@@ -216,16 +219,39 @@
     var imgElegir = el("button", "btn secondary"); imgElegir.type = "button"; imgElegir.append(svg("M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"), el("span", "", t("Elegir imagen")));
     var imgQuitar = el("button", "btn secondary"); imgQuitar.type = "button"; imgQuitar.textContent = t("Quitar imagen");
     var imgArchivo = el("input"); imgArchivo.type = "file"; imgArchivo.accept = "image/png,image/jpeg,image/webp,image/gif"; imgArchivo.className = "sr-only"; imgArchivo.tabIndex = -1; imgArchivo.setAttribute("aria-hidden", "true");
-    function pintaImg() { imgVista.replaceChildren(); if (imagen) imgVista.appendChild(imgNodo(imagen, "pj-ed-img")); else imgVista.appendChild(el("span", "nota", t("Sin imagen"))); imgQuitar.hidden = !imagen; }
+    var aj = ajuste(edit && edit.ajuste);
+    var imgCtl = el("div", "pj-ed-zoom"), zr = el("input", "pj-rango"); zr.type = "range"; zr.min = "100"; zr.max = "300"; zr.step = "1"; zr.setAttribute("aria-label", t("Zoom de la imagen"));
+    var zt = el("span", "pj-ed-pcts"); imgCtl.append(el("span", "nota", t("Zoom")), zr, zt);
+    var imgEl = null;
+    function sync() { zr.value = String(aj.zoom); zr.style.setProperty("--v", ((aj.zoom - 100) / 2) + "%"); zt.textContent = Math.round(aj.zoom) + "%"; if (imgEl) ajustar(imgEl.firstChild, aj); }
+    function pintaImg() {
+      imgVista.replaceChildren(); imgEl = null;
+      if (imagen) { imgEl = imgNodo(imagen, "pj-ed-img", aj); imgVista.appendChild(imgEl); imgVista.classList.add("pj-ed-mover"); imgVista.title = t("Arrastra para acomodar la imagen"); }
+      else { imgVista.classList.remove("pj-ed-mover"); imgVista.removeAttribute("title"); imgVista.appendChild(el("span", "nota", t("Sin imagen"))); }
+      imgQuitar.hidden = !imagen; imgCtl.hidden = !imagen; sync();
+    }
+    var arr = null;
+    imgVista.addEventListener("pointerdown", function (ev) { if (!imagen) return; arr = { x: ev.clientX, y: ev.clientY, ax: aj.x, ay: aj.y }; try { imgVista.setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); });
+    imgVista.addEventListener("pointermove", function (ev) {
+      if (!arr) return; var r = imgVista.getBoundingClientRect(), k = aj.zoom / 100;
+      // mover la imagen con el cursor: el punto visible se desplaza al revés
+      aj.x = Math.max(0, Math.min(100, arr.ax - (ev.clientX - arr.x) / (r.width * Math.max(k - 1, .35)) * 100));
+      aj.y = Math.max(0, Math.min(100, arr.ay - (ev.clientY - arr.y) / (r.height * Math.max(k - 1, .35)) * 100)); sync();
+    });
+    function suelta() { arr = null; } imgVista.addEventListener("pointerup", suelta); imgVista.addEventListener("pointercancel", suelta);
+    imgVista.addEventListener("wheel", function (ev) { if (!imagen) return; ev.preventDefault(); aj.zoom = Math.max(100, Math.min(300, aj.zoom - ev.deltaY * .2)); sync(); }, { passive: false });
+    zr.addEventListener("input", function () { aj.zoom = Number(zr.value); sync(); });
+    imgVista.tabIndex = 0;
+    imgVista.addEventListener("keydown", function (ev) { if (!imagen) return; var d = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[ev.key]; if (!d) return; ev.preventDefault(); aj.x = Math.max(0, Math.min(100, aj.x + d[0])); aj.y = Math.max(0, Math.min(100, aj.y + d[1])); sync(); });
     imgElegir.addEventListener("click", function () { imgArchivo.click(); });
-    imgQuitar.addEventListener("click", function () { imagen = ""; pintaImg(); });
+    imgQuitar.addEventListener("click", function () { imagen = ""; aj = ajuste(); pintaImg(); });
     imgArchivo.addEventListener("change", function () {
       var fl = imgArchivo.files && imgArchivo.files[0]; imgArchivo.value = ""; if (!fl) return;
       if (!/^image\/(png|jpeg|webp|gif)$/.test(fl.type)) { error.textContent = A.textoError("imagen"); return; }
-      reducir(fl).then(function (d) { error.textContent = ""; imagen = d; pintaImg(); }, function () { error.textContent = A.textoError("imagen"); });
+      reducir(fl).then(function (d) { error.textContent = ""; imagen = d; aj = ajuste(); pintaImg(); }, function () { error.textContent = A.textoError("imagen"); });
     });
     imgFila.append(imgVista, el("div", "pj-ed-imgbtn")); imgFila.lastChild.append(imgElegir, imgQuitar);
-    f.append(imgFila, imgArchivo); pintaImg();
+    f.append(imgFila, imgCtl, imgArchivo); pintaImg();
 
     f.appendChild(el("div", "f-label", t("Categoría")));
     var seg = el("div", "me-seg pj-cat"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", t("Categoría"));
@@ -319,7 +345,7 @@
       for (var i = 0; i < etapas.length; i++) if (!etapas[i].nombre.trim()) { error.textContent = t("Ponle un nombre a todas las etapas."); var ins = lista.querySelectorAll(".pj-ed-nom"); if (ins[i]) ins[i].focus(); return; }
       var datos = etapas.map(function (e) { return { nombre: e.nombre.trim(), progreso: e.progreso, icono: e.icono, categoria: e.categoria, importante: !!e.importante }; });
       ok.disabled = true;
-      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen)).then(function (r) {
+      (edit ? A.editarProyecto(edit.id, ti, desc.value.trim(), categoria, datos, imagen, aj) : A.crearProyecto(ti, desc.value.trim(), categoria, datos, imagen, aj)).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
         tj.cerrar(); huella = ""; cargar(true);

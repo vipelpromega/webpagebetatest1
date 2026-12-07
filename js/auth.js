@@ -609,8 +609,8 @@
   function ultimoAnuncio() { return rpc("ultimo_anuncio", {}).then(function (r) { return r && r.ok ? r : { ok: false }; }, function () { return { ok: false }; }); }
   // Eventos → Temporizadores (los crean fundadores y @yauyo; los ven todas las cuentas)
   function listarProyectos() { return conSesion("listar_proyectos", {}); }
-  function crearProyecto(titulo, descripcion, categoria, etapas, imagen) { return conSesion("crear_proyecto", { p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen || "" }); }
-  function editarProyecto(id, titulo, descripcion, categoria, etapas, imagen) { return conSesion("editar_proyecto", { p_id: id, p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen == null ? "" : imagen }); }
+  function crearProyecto(titulo, descripcion, categoria, etapas, imagen, ajuste) { return conSesion("crear_proyecto", { p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen || "", p_ajuste: ajuste || null }); }
+  function editarProyecto(id, titulo, descripcion, categoria, etapas, imagen, ajuste) { return conSesion("editar_proyecto", { p_id: id, p_titulo: titulo, p_descripcion: descripcion || "", p_categoria: categoria, p_etapas: etapas || [], p_imagen: imagen == null ? "" : imagen, p_ajuste: ajuste || null }); }
   function borrarProyecto(id) { return conSesion("borrar_proyecto", { p_id: id }); }
   function listarTemporizadores() { return conSesion("listar_temporizadores", {}); }
   function obtenerTemporizador(id) { return conSesion("obtener_temporizador", { p_id: id }); }

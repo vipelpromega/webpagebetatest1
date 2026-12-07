@@ -139,3 +139,17 @@
   mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, .55) 40%, transparent 90%); }
 .pj-ed-imgbtn { display: flex; flex-direction: column; gap: 8px; }
 .pj-ed-imgbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; margin-right: 6px; vertical-align: -3px; }
+
+/* Sin el degradado de color cuando la tarjeta lleva imagen; encuadre ajustable */
+.pj-card.pj-con-img { background-image: none; }
+.pj-i { will-change: transform; }
+.pj-ed-mover { cursor: grab; touch-action: none; user-select: none; }
+.pj-ed-mover:active { cursor: grabbing; }
+.pj-ed-imgvista { height: 140px; }
+.pj-ed-img { height: 100%; }
+.pj-ed-zoom { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.pj-ed-zoom .pj-rango { flex: 1; }
+.pj-ed-zoom[hidden] { display: none; }
+.pj-img, .pj-det-img, .pj-ed-img { overflow: hidden; }
+.pj-i { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.pj-ed-img { display: block; width: 100%; height: 100%; }
