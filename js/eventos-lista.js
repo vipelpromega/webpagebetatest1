@@ -70,6 +70,8 @@
     });
   }
 
+  function ordenar() { items.sort(function (a, b) { var x = a.inicio ? new Date(a.inicio).getTime() : -Infinity, y = b.inicio ? new Date(b.inicio).getTime() : -Infinity; return y - x; }); }
+
   // ---------- Tarjeta de la lista ----------
   function tarjeta(ev) {
     var cat = CATS[ev.categoria] ? ev.categoria : "proximamente";
@@ -80,7 +82,7 @@
     if (ev.descripcion) cont.appendChild(el("span", "ev-desc", ev.descripcion));
     c.appendChild(cont);
     c.appendChild(chip(cat));
-    var rg = el("span", "ev-rango", soloFecha(ev.inicio) + " - " + soloFecha(ev.fin)); rg.title = t("Inicio:") + " " + fechaHora(ev.inicio) + " · " + t("Fin:") + " " + fechaHora(ev.fin); c.appendChild(rg);
+    if (ev.inicio && ev.fin) { var rg = el("span", "ev-rango", soloFecha(ev.inicio) + " - " + soloFecha(ev.fin)); rg.title = t("Inicio:") + " " + fechaHora(ev.inicio) + " · " + t("Fin:") + " " + fechaHora(ev.fin); c.appendChild(rg); }
     c.addEventListener("click", function () { abrirDetalle(ev); });
     c.addEventListener("keydown", function (e) { if (e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirDetalle(ev); } });
     c.addEventListener("contextmenu", function (e) { if (!puedeCrear) { cerrarMenu(); return; } e.preventDefault(); abrirMenu(e, ev); });
@@ -105,7 +107,7 @@
       var cab = el("div", "ev-det-cab"); cab.appendChild(chip(cat)); d.appendChild(cab);
       var fs = el("div", "ev-det-fechas");
       [["Inicio:", ev.inicio], ["Fin:", ev.fin]].forEach(function (p) { var b = el("div", "ev-det-f"); b.append(el("span", "nota", t(p[0]).replace(/:$/, "")), el("strong", "", fechaHora(p[1]))); fs.appendChild(b); });
-      d.appendChild(fs);
+      if (ev.inicio && ev.fin) d.appendChild(fs);
       d.appendChild(el("h3", "pj-det-h", t("Descripción")));
       d.appendChild(el("p", "ev-det-desc" + (ev.descripcion ? "" : " nota"), ev.descripcion || t("Sin descripción.")));
       var cerrar = el("button", "btn secondary", t("Cerrar")); cerrar.type = "button"; cerrar.addEventListener("click", function () { tj.cerrar(); });
@@ -204,13 +206,16 @@
     sel.addEventListener("change", function () { categoria = sel.value; });
     var cs = el("div", "f-box"); cs.appendChild(sel); campo("Categoría", cs, "ev-f-cat");
 
-    var ini = edit ? aLocal(edit.inicio) : { f: "", h: "09:00" }, fin = edit ? aLocal(edit.fin) : { f: "", h: "18:00" };
+    var ini = edit && edit.inicio ? aLocal(edit.inicio) : { f: "", h: "09:00" }, fin = edit && edit.fin ? aLocal(edit.fin) : { f: "", h: "18:00" };
+    var sinF = el("label", "ev-sinfecha"), sinC = el("input"); sinC.type = "checkbox"; sinC.id = "ev-sinfecha"; sinC.checked = !!edit && !edit.inicio;
+    sinF.append(sinC, el("span", "", t("Sin fecha (no poner ninguna fecha)"))); f.appendChild(sinF);
     function par(etq, id, v) {
       var fh = el("div", "tz-f-fila"), fe = el("input", "f-input"), ho = el("input", "f-input"); fe.type = "date"; fe.id = id + "-f"; fe.value = v.f; fe.min = "2000-01-01"; fe.max = "2100-12-31"; ho.type = "time"; ho.id = id + "-h"; ho.value = v.h;
       var c1 = el("div"), c2 = el("div"), b1 = el("div", "f-box"), b2 = el("div", "f-box"), l1 = el("label", "f-label", t(etq).replace(/:$/, "") + " — " + t("Fecha")), l2 = el("label", "f-label", t("Hora"));
-      l1.htmlFor = fe.id; l2.htmlFor = ho.id; b1.appendChild(fe); b2.appendChild(ho); c1.append(l1, b1); c2.append(l2, b2); fh.append(c1, c2); f.appendChild(fh); return { f: fe, h: ho };
+      l1.htmlFor = fe.id; l2.htmlFor = ho.id; b1.appendChild(fe); b2.appendChild(ho); c1.append(l1, b1); c2.append(l2, b2); fh.append(c1, c2); f.appendChild(fh); return { f: fe, h: ho, fila: fh };
     }
     var pIni = par("Inicio:", "ev-ini", ini), pFin = par("Fin:", "ev-fin", fin);
+    function pintaSin() { pIni.fila.hidden = pFin.fila.hidden = sinC.checked; } sinC.addEventListener("change", pintaSin); pintaSin();
 
     // Imagen con encuadre (arrastrar) y zoom
     var imagen = edit && edit.imagen && RE_IMG.test(edit.imagen) ? edit.imagen : "", aj = ajuste(edit && edit.ajuste), imgEl = null;
@@ -265,16 +270,23 @@
       e.preventDefault(); error.textContent = "";
       var ti = titulo.value.trim();
       if (!ti) { error.textContent = A.textoError("titulo_vacio"); titulo.focus(); return; }
-      var d1 = deLocal(pIni.f.value, pIni.h.value), d2 = deLocal(pFin.f.value, pFin.h.value);
-      if (!d1) { error.textContent = t("Elige la fecha y la hora de inicio."); pIni.f.focus(); return; }
-      if (!d2) { error.textContent = t("Elige la fecha y la hora de fin."); pFin.f.focus(); return; }
-      if (d2 < d1) { error.textContent = A.textoError("fecha_orden"); pFin.f.focus(); return; }
-      var datos = { titulo: ti, descripcion: desc.value.trim(), categoria: categoria, inicio: d1.toISOString(), fin: d2.toISOString(), imagen: imagen, ajuste: aj, icono: icono };
+      var d1 = null, d2 = null;
+      if (!sinC.checked) {
+        d1 = deLocal(pIni.f.value, pIni.h.value); d2 = deLocal(pFin.f.value, pFin.h.value);
+        if (!d1) { error.textContent = t("Elige la fecha y la hora de inicio."); pIni.f.focus(); return; }
+        if (!d2) { error.textContent = t("Elige la fecha y la hora de fin."); pFin.f.focus(); return; }
+        if (d2 < d1) { error.textContent = A.textoError("fecha_orden"); pFin.f.focus(); return; }
+      }
+      var datos = { titulo: ti, descripcion: desc.value.trim(), categoria: categoria, inicio: d1 ? d1.toISOString() : null, fin: d2 ? d2.toISOString() : null, imagen: imagen, ajuste: aj, icono: icono };
       ok.disabled = true;
       (edit ? A.editarEvento(edit.id, datos) : A.crearEvento(datos)).then(function (r) {
         ok.disabled = false;
         if (!r || !r.ok) { error.textContent = A.textoError(r && r.error); return; }
-        tj.cerrar(); huella = ""; cargar(true);
+        // se muestra al instante; después se confirma con el servidor
+        var nuevo = Object.assign({}, edit || { id: r.id }, datos);
+        items = items.filter(function (x) { return x.id !== nuevo.id; }); items.push(nuevo); ordenar(); pintar();
+        if (detalleAbierto && detalleAbierto.id === nuevo.id) detalleAbierto.actualizar(nuevo);
+        tj.cerrar(); cargar(true);
       }, function () { ok.disabled = false; error.textContent = t("Ocurrió un error. Inténtalo de nuevo."); });
     });
   }

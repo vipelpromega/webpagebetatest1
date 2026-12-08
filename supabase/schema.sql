@@ -3991,8 +3991,8 @@ create table if not exists public.eventos (
   titulo        text not null check (char_length(titulo) between 1 and 80),
   descripcion   text not null default '' check (char_length(descripcion) <= 1000),
   categoria     text not null check (categoria in ('proximamente', 'en_curso', 'finalizado', 'en_desarrollo', 'planificacion', 'en_evaluacion', 'suspendido')),
-  inicio        timestamptz not null,
-  fin           timestamptz not null,
+  inicio        timestamptz,
+  fin           timestamptz,
   imagen        text not null default '' check (char_length(imagen) <= 250000),
   imagen_ajuste jsonb not null default '{"x":50,"y":50,"zoom":100}'::jsonb,
   icono         text not null default '' check (char_length(icono) <= 150000),
@@ -4001,6 +4001,8 @@ create table if not exists public.eventos (
   check (fin >= inicio)
 );
 alter table public.eventos add column if not exists icono text not null default '';
+alter table public.eventos alter column inicio drop not null;
+alter table public.eventos alter column fin drop not null;
 alter table public.eventos enable row level security;
 revoke all on table public.eventos from public, anon, authenticated;
 
@@ -4013,7 +4015,7 @@ begin
   return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
     select jsonb_agg(jsonb_build_object('id', e.id, 'titulo', e.titulo, 'descripcion', e.descripcion, 'categoria', e.categoria,
                                         'inicio', e.inicio, 'fin', e.fin, 'imagen', e.imagen, 'ajuste', e.imagen_ajuste, 'icono', e.icono, 'actualizado', e.actualizado)
-                     order by e.inicio desc, e.creado desc) from public.eventos e), '[]'::jsonb));
+                     order by e.inicio desc nulls last, e.creado desc) from public.eventos e), '[]'::jsonb));
 end $$;
 
 drop function if exists public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb);
@@ -4033,7 +4035,8 @@ begin
   if char_length(d) > 1000 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
   if p_categoria is null or p_categoria not in ('proximamente', 'en_curso', 'finalizado', 'en_desarrollo', 'planificacion', 'en_evaluacion', 'suspendido') then
     return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
-  if p_inicio is null or p_fin is null or p_inicio < timestamptz '2000-01-01' or p_fin > timestamptz '2101-01-01' then
+  -- las fechas son opcionales, pero hay que dar las dos o ninguna
+  if (p_inicio is null) <> (p_fin is null) or p_inicio < timestamptz '2000-01-01' or p_fin > timestamptz '2101-01-01' then
     return jsonb_build_object('ok', false, 'error', 'fecha'); end if;
   if p_fin < p_inicio then return jsonb_build_object('ok', false, 'error', 'fecha_orden'); end if;
   im := privado.limpiar_imagen(p_imagen);
@@ -4063,7 +4066,8 @@ begin
   if char_length(d) > 1000 then return jsonb_build_object('ok', false, 'error', 'descripcion_larga'); end if;
   if p_categoria is null or p_categoria not in ('proximamente', 'en_curso', 'finalizado', 'en_desarrollo', 'planificacion', 'en_evaluacion', 'suspendido') then
     return jsonb_build_object('ok', false, 'error', 'categoria'); end if;
-  if p_inicio is null or p_fin is null or p_inicio < timestamptz '2000-01-01' or p_fin > timestamptz '2101-01-01' then
+  -- las fechas son opcionales, pero hay que dar las dos o ninguna
+  if (p_inicio is null) <> (p_fin is null) or p_inicio < timestamptz '2000-01-01' or p_fin > timestamptz '2101-01-01' then
     return jsonb_build_object('ok', false, 'error', 'fecha'); end if;
   if p_fin < p_inicio then return jsonb_build_object('ok', false, 'error', 'fecha_orden'); end if;
   if p_imagen is not null then
