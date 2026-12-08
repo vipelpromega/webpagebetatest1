@@ -198,6 +198,7 @@
     var lista = $("pj-lista"); lista.replaceChildren();
     var vis = items.filter(function (p) { return filtro === "todos" || p.categoria === filtro; });
     vis.forEach(function (p) { lista.appendChild(tarjeta(p)); });
+    var cu = { todos: items.length, completado: 0, en_proceso: 0, pendiente: 0, en_pausa: 0 }; items.forEach(function (x) { cu[x.categoria] = (cu[x.categoria] || 0) + 1; }); if (filtroUI) filtroUI.contar(cu);
     var vacio = $("pj-vacio"); vacio.hidden = vis.length > 0;
     vacio.textContent = items.length && !vis.length ? t("No hay proyectos en esta categoría.") : t("Todavía no hay proyectos.");
   }
@@ -221,12 +222,8 @@
     }, function () { cargando = false; });
   }
 
-  $("pj-filtros").addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("button[data-cat]"); if (!b) return;
-    filtro = b.getAttribute("data-cat");
-    Array.prototype.forEach.call($("pj-filtros").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-    pintar();
-  });
+  var COL_PJ = { pendiente: "#d13438", en_pausa: "#7b7b7b", completado: "#2e9d5b", en_proceso: "#0078d4" };
+  var filtroUI = window.Filtro.crear($("pj-filtros"), [{ valor: "todos", texto: "Todos" }].concat(["en_proceso", "pendiente", "en_pausa", "completado"].map(function (k) { return { valor: k, texto: CATS[k], color: COL_PJ[k] }; })), { etiqueta: "Filtrar por categoría", alCambiar: function (v) { filtro = v; pintar(); } });
   $("pj-nuevo").addEventListener("click", function () { abrirEditor(null); });
 
   // ---------- Detalle (tarjeta flotante) ----------

@@ -50,7 +50,7 @@
 
   // ---------- Imagen (encuadre y degradado) ----------
   function ajuste(a) { a = a || {}; function n(v, d, lo, hi) { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; } return { x: n(a.x, 50, 0, 100), y: n(a.y, 50, 0, 100), zoom: n(a.zoom, 100, 100, 300), giro: n(a.giro, 0, 0, 359) }; }
-  function ajustar(i, a) { a = ajuste(a); i.style.objectPosition = a.x + "% " + a.y + "%"; i.style.transformOrigin = a.x + "% " + a.y + "%"; i.style.setProperty("--zoom", String(a.zoom / 100)); i.style.setProperty("--giro", a.giro + "deg"); }
+  function ajustar(i, a) { a = ajuste(a); i.style.objectPosition = a.x + "% " + a.y + "%"; i.style.setProperty("--zoom", String(a.zoom / 100)); i.style.setProperty("--giro", a.giro + "deg"); }
   function imgNodo(src, cls, aj) { var w = el("div", cls), i = document.createElement("img"); i.className = "ev-i"; i.alt = ""; i.decoding = "async"; i.draggable = false; i.src = src; ajustar(i, aj); w.appendChild(i); return w; }
   function reducir(fl) {
     return new Promise(function (res, rej) {
@@ -90,6 +90,7 @@
     var lista = $("ev-lista"); lista.replaceChildren();
     var vis = items.filter(function (x) { return filtro === "todos" || x.categoria === filtro; });
     vis.forEach(function (x) { lista.appendChild(tarjeta(x)); });
+    var cu = { todos: items.length }; items.forEach(function (x) { cu[x.categoria] = (cu[x.categoria] || 0) + 1; }); ORDEN.forEach(function (k) { cu[k] = cu[k] || 0; }); if (filtroUI) filtroUI.contar(cu);
     var vacio = $("ev-vacio"); vacio.hidden = vis.length > 0;
     vacio.textContent = items.length && !vis.length ? t("No hay eventos en esta categoría.") : t("Todavía no hay eventos.");
   }
@@ -293,7 +294,8 @@
       }
     }, function () { cargando = false; });
   }
-  $("ev-filtro").addEventListener("change", function () { filtro = $("ev-filtro").value; pintar(); });
+  var COLORES = { proximamente: "#d13438", en_curso: "#4fc3f7", en_desarrollo: "#8e5cf0", planificacion: "#f08c1a", en_evaluacion: "#2f5fe0", suspendido: "#6b7280", finalizado: "#2e9d5b" };
+  var filtroUI = window.Filtro.crear($("ev-filtro"), [{ valor: "todos", texto: "Todas las categorías" }].concat(ORDEN.map(function (k) { return { valor: k, texto: CATS[k], color: COLORES[k] }; })), { etiqueta: "Filtrar por categoría", alCambiar: function (v) { filtro = v; pintar(); } });
   $("ev-nuevo").addEventListener("click", function () { abrirEditor(null); });
   function visible() { return !vista.hidden; }
   function alMostrar() { if (visible()) cargar(true); }
