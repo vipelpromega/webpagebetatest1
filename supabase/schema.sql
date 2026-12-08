@@ -3790,6 +3790,17 @@ begin
   return jsonb_build_object('nombre', nom, 'icono', ico);
 end $f$;
 
+-- Valida el icono de un evento: '' (sin icono), clave de ejemplo [a-z]{1,12} o data URL ico/png; devuelve null si no es válido
+create or replace function privado.limpiar_icono(p text)
+returns text language sql immutable set search_path = '' as $f$
+  select case when p is null or p = '' then ''
+              when p ~ '^[a-z]{1,12}$' then p
+              when char_length(p) <= 150000
+                   and left(p, 60) ~ '^data:image/(x-icon|vnd\.microsoft\.icon|png);base64,'
+                   and substr(p, position(',' in p) + 1) !~ '[^A-Za-z0-9+/=]' then p
+              else null end
+$f$;
+
 -- Valida la lista de tipos (máx. 8, sin nombres repetidos); devuelve null si algo no es válido
 create or replace function privado.limpiar_tipos(p jsonb)
 returns jsonb language plpgsql immutable set search_path = '' as $f$
@@ -3811,11 +3822,16 @@ end $f$;
 -- Valida el encuadre de la imagen: x e y (0-100, posición) y zoom (100-300); devuelve null si no es válido
 create or replace function privado.limpiar_ajuste(p jsonb)
 returns jsonb language plpgsql immutable set search_path = '' as $f$
+declare g numeric := 0;
 begin
-  if p is null then return '{"x":50,"y":50,"zoom":100}'::jsonb; end if;
+  if p is null then return '{"x":50,"y":50,"zoom":100,"giro":0}'::jsonb; end if;
   if jsonb_typeof(p) <> 'object' or jsonb_typeof(p->'x') <> 'number' or jsonb_typeof(p->'y') <> 'number' or jsonb_typeof(p->'zoom') <> 'number' then return null; end if;
   if (p->>'x')::numeric not between 0 and 100 or (p->>'y')::numeric not between 0 and 100 or (p->>'zoom')::numeric not between 100 and 300 then return null; end if;
-  return jsonb_build_object('x', round((p->>'x')::numeric), 'y', round((p->>'y')::numeric), 'zoom', round((p->>'zoom')::numeric));
+  if p ? 'giro' then
+    if jsonb_typeof(p->'giro') <> 'number' or (p->>'giro')::numeric not between 0 and 360 then return null; end if;
+    g := round((p->>'giro')::numeric) % 360;
+  end if;
+  return jsonb_build_object('x', round((p->>'x')::numeric), 'y', round((p->>'y')::numeric), 'zoom', round((p->>'zoom')::numeric), 'giro', g);
 end $f$;
 
 -- Valida la imagen de portada: '' (sin imagen) o data URL jpeg/png/webp; devuelve null si no es válida
@@ -3979,10 +3995,12 @@ create table if not exists public.eventos (
   fin           timestamptz not null,
   imagen        text not null default '' check (char_length(imagen) <= 250000),
   imagen_ajuste jsonb not null default '{"x":50,"y":50,"zoom":100}'::jsonb,
+  icono         text not null default '' check (char_length(icono) <= 150000),
   creado        timestamptz not null default now(),
   actualizado   timestamptz not null default now(),
   check (fin >= inicio)
 );
+alter table public.eventos add column if not exists icono text not null default '';
 alter table public.eventos enable row level security;
 revoke all on table public.eventos from public, anon, authenticated;
 
@@ -3994,14 +4012,16 @@ begin
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
   return jsonb_build_object('ok', true, 'puede_crear', privado.puede_eventos(v.id), 'items', coalesce((
     select jsonb_agg(jsonb_build_object('id', e.id, 'titulo', e.titulo, 'descripcion', e.descripcion, 'categoria', e.categoria,
-                                        'inicio', e.inicio, 'fin', e.fin, 'imagen', e.imagen, 'ajuste', e.imagen_ajuste, 'actualizado', e.actualizado)
+                                        'inicio', e.inicio, 'fin', e.fin, 'imagen', e.imagen, 'ajuste', e.imagen_ajuste, 'icono', e.icono, 'actualizado', e.actualizado)
                      order by e.inicio desc, e.creado desc) from public.eventos e), '[]'::jsonb));
 end $$;
 
+drop function if exists public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb);
+drop function if exists public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb);
 create or replace function public.crear_evento(p_token text, p_titulo text, p_descripcion text, p_categoria text,
-                                               p_inicio timestamptz, p_fin timestamptz, p_imagen text default '', p_ajuste jsonb default null)
+                                               p_inicio timestamptz, p_fin timestamptz, p_imagen text default '', p_ajuste jsonb default null, p_icono text default '')
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; t text; d text; im text; aj jsonb; n uuid;
+declare v public.usuarios; t text; d text; im text; aj jsonb; ic text; n uuid;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
@@ -4020,16 +4040,18 @@ begin
   if im is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
   aj := privado.limpiar_ajuste(p_ajuste);
   if aj is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
+  ic := privado.limpiar_icono(p_icono);
+  if ic is null then return jsonb_build_object('ok', false, 'error', 'icono'); end if;
   if (select count(*) from public.eventos) >= 50 then return jsonb_build_object('ok', false, 'error', 'limite_eventos'); end if;
-  insert into public.eventos (titulo, descripcion, categoria, inicio, fin, imagen, imagen_ajuste) values (t, d, p_categoria, p_inicio, p_fin, im, aj) returning id into n;
+  insert into public.eventos (titulo, descripcion, categoria, inicio, fin, imagen, imagen_ajuste, icono) values (t, d, p_categoria, p_inicio, p_fin, im, aj, ic) returning id into n;
   return jsonb_build_object('ok', true, 'id', n);
 end $$;
 
 -- p_imagen: null = conservar, '' = quitar; p_ajuste: null = conservar
 create or replace function public.editar_evento(p_token text, p_id uuid, p_titulo text, p_descripcion text, p_categoria text,
-                                                p_inicio timestamptz, p_fin timestamptz, p_imagen text default null, p_ajuste jsonb default null)
+                                                p_inicio timestamptz, p_fin timestamptz, p_imagen text default null, p_ajuste jsonb default null, p_icono text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v public.usuarios; t text; d text; im text; aj jsonb; n int;
+declare v public.usuarios; t text; d text; im text; aj jsonb; ic text; n int;
 begin
   v := privado.usuario_de_token(p_token);
   if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
@@ -4052,8 +4074,12 @@ begin
     aj := privado.limpiar_ajuste(p_ajuste);
     if aj is null then return jsonb_build_object('ok', false, 'error', 'imagen'); end if;
   end if;
+  if p_icono is not null then
+    ic := privado.limpiar_icono(p_icono);
+    if ic is null then return jsonb_build_object('ok', false, 'error', 'icono'); end if;
+  end if;
   update public.eventos set titulo = t, descripcion = d, categoria = p_categoria, inicio = p_inicio, fin = p_fin,
-         imagen = coalesce(im, imagen), imagen_ajuste = coalesce(aj, imagen_ajuste), actualizado = now() where id = p_id;
+         imagen = coalesce(im, imagen), imagen_ajuste = coalesce(aj, imagen_ajuste), icono = coalesce(ic, icono), actualizado = now() where id = p_id;
   get diagnostics n = row_count;
   if n = 0 then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
   return jsonb_build_object('ok', true);
@@ -4072,7 +4098,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-revoke all on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb),
-  public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb), public.borrar_evento(text, uuid) from public, anon, authenticated;
-grant execute on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb),
-  public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb), public.borrar_evento(text, uuid) to anon, authenticated;
+revoke all on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb, text),
+  public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb, text), public.borrar_evento(text, uuid) from public, anon, authenticated;
+grant execute on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb, text),
+  public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb, text), public.borrar_evento(text, uuid) to anon, authenticated;

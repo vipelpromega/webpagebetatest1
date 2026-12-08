@@ -106,15 +106,18 @@
 
       <section class="vista" id="vista-eventos" aria-label="Eventos" hidden>
         <div class="tz-barra">
-          <div class="pj-filtros me-seg" id="ev-filtros" role="group" aria-label="Filtrar por categoría">
-            <button type="button" data-cat="todos" aria-pressed="true">Todos</button>
-            <button type="button" data-cat="proximamente" aria-pressed="false">Próximamente</button>
-            <button type="button" data-cat="en_curso" aria-pressed="false">En curso</button>
-            <button type="button" data-cat="en_desarrollo" aria-pressed="false">En desarrollo</button>
-            <button type="button" data-cat="planificacion" aria-pressed="false">Planificación</button>
-            <button type="button" data-cat="en_evaluacion" aria-pressed="false">En evaluación</button>
-            <button type="button" data-cat="suspendido" aria-pressed="false">Suspendido</button>
-            <button type="button" data-cat="finalizado" aria-pressed="false">Finalizado</button>
+          <div class="ev-filtro-caja">
+            <label class="sr-only" for="ev-filtro">Filtrar por categoría</label>
+            <select class="f-input ev-filtro" id="ev-filtro">
+              <option value="todos">Todas las categorías</option>
+              <option value="proximamente">Próximamente</option>
+              <option value="en_curso">En curso</option>
+              <option value="en_desarrollo">En desarrollo</option>
+              <option value="planificacion">Planificación</option>
+              <option value="en_evaluacion">En evaluación</option>
+              <option value="suspendido">Suspendido</option>
+              <option value="finalizado">Finalizado</option>
+            </select>
           </div>
           <div class="tz-acciones">
             <button type="button" class="panel-icono tz-nuevo" id="ev-nuevo" hidden aria-label="Crear evento" data-tooltip="Crear evento">
