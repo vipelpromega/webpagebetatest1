@@ -82,3 +82,30 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
   .chat-m { max-width: 88%; }
 }
 @media (prefers-reduced-motion: reduce) { .chat-item, .chat-tab, .chat-m-borrar { transition: none; } }
+
+/* Menú del clic derecho (igual que en los temporizadores) */
+.tz-menu { position: fixed; z-index: 1300; min-width: 170px; padding: 4px; display: flex; flex-direction: column; gap: 2px; background: var(--flyout); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-dialog, 0 8px 28px rgba(0, 0, 0, .35)); animation: tz-menu-entra .14s var(--ease-out, ease) both; transform-origin: top left; }
+@keyframes tz-menu-entra { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+.tz-menu-op { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--text); text-align: left; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.tz-menu-op svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tz-menu-op:hover, .tz-menu-op:focus-visible { background: var(--subtle-hover); outline: none; }
+.tz-menu-op.peligro { color: #c42b1c; }
+@media (prefers-color-scheme: dark) { .tz-menu-op.peligro { color: #ff99a4; } }
+@media (prefers-reduced-motion: reduce) { .tz-menu { animation: none; } }
+
+/* Amigos de frente + opciones de cada conversación */
+.chat-sec { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; box-sizing: border-box; margin: 2px 0 0; padding: 4px 6px; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.chat-sec:hover { color: var(--text); background: var(--subtle-hover); }
+.chat-sec svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s; }
+.chat-sec[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.chat-sec[hidden], .chat-amigos[hidden] { display: none; }
+.chat-amigos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: none; max-height: 32%; min-height: 0; }
+.chat-estrella { flex: none; width: 15px; height: 15px; fill: #e8b40c; stroke: none; }
+.chat-convs li, .chat-amigos li, .chat-resultados li { position: relative; }
+.chat-item-mas { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.chat-item-mas svg { width: 16px; height: 16px; fill: currentColor; }
+.chat-convs li:hover .chat-item-mas, .chat-item-mas:focus-visible { opacity: 1; }
+.chat-item-mas:hover { color: var(--text); border-color: var(--accent); }
+@media (hover: none) { .chat-item-mas { opacity: 1; } }
+.chat-sec-t { cursor: default; justify-content: flex-start; }
+.chat-sec-t:hover { color: var(--muted); background: transparent; }

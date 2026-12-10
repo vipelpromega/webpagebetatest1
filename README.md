@@ -193,6 +193,10 @@ Los latidos del fondo solo salen en la pantalla completa de un temporizador si e
 Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los invitados ven el candado y la página queda bloqueada.
 - **Solo conversaciones privadas y solo texto** (hasta 1000 caracteres; Enter envía, Shift+Enter hace salto de línea). Se conservan los últimos 1000 mensajes por conversación.
 - **¿Quién te puede enviar mensajes?** (Configuración → Visibilidad): Todos, Amigos, Mejores amigos, Personas que sigo, Seguidores o Nadie (se pueden combinar; se guarda al elegir). Se aplica a quien inicia o continúa la conversación; el historial se sigue viendo. Un bloqueo impide escribir en los dos sentidos.
+- **Amigos de frente**: tus amigos y mejores amigos (con estrella) aparecen arriba en la lista, plegable, sin buscarlos. Quien no recibe mensajes tuyos sale atenuado.
+- **Eliminar conversación**: clic derecho (o el botón de tres puntos) → solo desaparece para ti; la otra persona la conserva y reaparece, con los mensajes nuevos, si te escribe.
+- **Botón «Enviar mensaje» en el perfil**: solo aparece si su ajuste «¿Quién te puede enviar mensajes?» te lo permite (nunca para invitados ni en tu propio perfil).
+- Los mensajes borrados (por su autor o por la moderación) desaparecen solos en la otra pantalla, sin recargar (cada 2 s).
 - Buscar personas por nombre o usuario, contador de no leídos en la barra lateral, «Visto», borrar tus propios mensajes (pulsando dos veces). Se actualiza solo cada pocos segundos (sondeo; no usa Realtime).
 - **Moderación**: fundadores y `@yauyo` ven la pestaña «Moderación» (todas las conversaciones, solo lectura sin marcar como leído) y pueden borrar cualquier mensaje. Los mensajes no están cifrados de extremo a extremo.
 - Límites: 20 mensajes por minuto y 10 conversaciones nuevas por hora por cuenta.

@@ -51,6 +51,11 @@
     b.dataset.sigo = p.sigo ? "1" : "";
     b.setAttribute("aria-pressed", String(!!p.sigo));
     boton(b, p.sigo ? ic.personaCheck : ic.personaFlecha, p.sigo ? "Dejar de seguir" : "Seguir", !!p.sigo);
+    // Enviar mensaje: solo si su ajuste «¿Quién te puede enviar mensajes?» lo permite (el servidor lo calcula)
+    var bmsg = $("perfil-mensaje");
+    bmsg.hidden = !(m && p.puede_mensaje && !p.bloqueado);
+    boton(bmsg, '<svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></svg>', "Enviar mensaje", true);
+    if (RE_UUID.test(p.id || "")) bmsg.href = "comunicacion.html?con=" + encodeURIComponent(p.id);
     // Amigos: se envía una solicitud y la otra persona debe aceptarla
     var ba = $("perfil-amigo"), br = $("perfil-rechazar"), bm = $("perfil-mejor"), bmr = $("perfil-rechazar-mejor");
     ba.hidden = !m;
@@ -93,6 +98,7 @@
     { k: "link_roblox", n: "Roblox", re: /^https:\/\/([a-z0-9-]+\.)?roblox\.com(\/|$)[^\s<>"']*$/i,
       i: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5" transform="rotate(15 12 12)"/><rect x="10.3" y="10.3" width="3.4" height="3.4" transform="rotate(15 12 12)"/></svg>' }
   ];
+  var RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var perfilActual = null, editandoEstado = false;
   function posCss(pos) { var m = /^(\d{1,3}) (\d{1,3})$/.exec(pos || ""); return m ? m[1] + "% " + m[2] + "%" : "50% 50%"; }
   // Estado personalizado: burbuja de pensamiento; en tu perfil se edita ahí mismo
@@ -344,7 +350,7 @@
     return A.perfilUsuario(id).then(function (r) {
       if (!r.ok) {
         $("perfil-banner").hidden = true; bannerActual = ""; $("perfil-enlaces").hidden = true; $("perfil-bloquear").hidden = true; $("perfil-reportar").hidden = true;
-        $("perfil-cab").hidden = true; $("perfil-extra").hidden = true; $("perfil-editar").hidden = true; $("perfil-seguir").hidden = true; $("perfil-amigo").hidden = true; $("perfil-mejor").hidden = true; $("perfil-rechazar").hidden = true; $("perfil-rechazar-mejor").hidden = true;
+        $("perfil-cab").hidden = true; $("perfil-extra").hidden = true; $("perfil-editar").hidden = true; $("perfil-seguir").hidden = true; $("perfil-mensaje").hidden = true; $("perfil-amigo").hidden = true; $("perfil-mejor").hidden = true; $("perfil-rechazar").hidden = true; $("perfil-rechazar-mejor").hidden = true;
         mostrarMsg(r.error === "no_existe" ? t("Este perfil no existe o no está disponible.") : t("No se pudo cargar el perfil."));
         return;
       }

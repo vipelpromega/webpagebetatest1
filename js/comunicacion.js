@@ -7,20 +7,22 @@
   var tr = function (x) { return window.I18n && window.I18n.t ? window.I18n.t(x) : x; };
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+  var SVG = "http://www.w3.org/2000/svg";
+  function svg(d) { var s = document.createElementNS(SVG, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); d.split("|").forEach(function (x) { var p = document.createElementNS(SVG, "path"); p.setAttribute("d", x); s.appendChild(p); }); return s; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   var RE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var RE_AVATAR = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/;
-  var P_LISTA = 4000, P_CHAT = 2500;
+  var P_LISTA = 3000, P_CHAT = 2000, P_AMIGOS = 20000;
 
   var lUl = $("chat-convs"), lVacio = $("chat-vacio"), resUl = $("chat-res"), q = $("chat-q"),
       ph = $("chat-ph"), abierto = $("chat-abierto"), msgsEl = $("chat-msgs"), form = $("chat-form"), txt = $("chat-texto"),
       btnEnviar = $("chat-enviar"), errEl = $("chat-error"), noPuede = $("chat-nopuede"), modAviso = $("chat-mod-aviso"),
-      tabs = $("chat-tabs");
+      tabs = $("chat-tabs"), aUl = $("chat-amigos"), aTit = $("chat-amigos-tit"), cTit = $("chat-convs-tit");
 
   var yo = null;                 // mi id (se deduce de los mensajes)
   var modo = "mis";              // "mis" | "mod"
   var esMod = false;
-  var convs = [], huellaLista = "";
+  var convs = [], huellaLista = "", amigos = [], huellaAmigos = "", amigosAbierto = true, tAmigos = 0;
   var activa = null;             // { id|null, otro:{id,nombre,usuario,av}, puede, mod, a, b }
   var msgs = [], visto = 0, huellaChat = "";
   var avCache = {};              // id -> { av, avatar }
@@ -67,6 +69,79 @@
     return claveDia(d) === claveDia(new Date()) ? horaCorta(iso) : pad(d.getDate()) + "/" + pad(d.getMonth() + 1);
   }
 
+  // ---------- Menú del clic derecho y eliminar conversación ----------
+  var menu = null;
+  function cerrarMenu() { if (menu) { menu.remove(); menu = null; } }
+  function confirmarEliminar(c) {
+    var cont = el("div", "tarjeta-form");
+    cont.appendChild(el("p", "nota tarjeta-desc", tr("Se eliminará solo para ti: la otra persona conservará la conversación y volverá a aparecerte si te escribe.") + " «" + c.otro.nombre + "»"));
+    var err = el("p", "f-error"); err.setAttribute("role", "alert");
+    var no = el("button", "btn secondary", tr("Cancelar")); no.type = "button";
+    var si = el("button", "btn danger", tr("Eliminar")); si.type = "button";
+    var fila = el("div", "clave-botones"); fila.append(no, si); cont.append(err, fila);
+    var tj = window.Tarjeta.abrir("¿Eliminar esta conversación?", cont, no);
+    no.addEventListener("click", tj.cerrar);
+    si.addEventListener("click", function () {
+      si.disabled = true;
+      A.chatOcultar(c.id).then(function (r) {
+        if (!r || !r.ok) { si.disabled = false; err.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo borrar."); return; }
+        tj.cerrar();
+        if (activa && activa.id === c.id) cerrarChat();
+        convs = convs.filter(function (x) { return x.id !== c.id; }); huellaLista = ""; pintarLista(); cargarLista();
+        window.dispatchEvent(new Event("chat-leido"));
+      }, function () { si.disabled = false; err.textContent = tr("Ocurrió un error. Inténtalo de nuevo."); });
+    });
+  }
+  function abrirMenu(ev, c) {
+    cerrarMenu();
+    var m = el("div", "tz-menu"); m.setAttribute("role", "menu");
+    var b = el("button", "tz-menu-op peligro"); b.type = "button"; b.setAttribute("role", "menuitem");
+    b.appendChild(svg("M4 7h16|M9 7V4h6v3|M6.5 7l1 13h9l1-13|M10 11v6M14 11v6")); b.appendChild(el("span", "", tr("Eliminar conversación")));
+    b.addEventListener("click", function () { cerrarMenu(); confirmarEliminar(c); });
+    m.appendChild(b); document.body.appendChild(m); menu = m;
+    var x = ev.clientX || 20, y = ev.clientY || 20;
+    m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + "px";
+    m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + "px";
+    b.focus();
+  }
+  document.addEventListener("pointerdown", function (e) { if (menu && !menu.contains(e.target)) cerrarMenu(); }, true);
+  window.addEventListener("scroll", cerrarMenu, true); window.addEventListener("resize", cerrarMenu); window.addEventListener("blur", cerrarMenu);
+  document.addEventListener("keydown", function (e) { if (menu && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarMenu(); } }, true);
+
+  // ---------- Amigos y mejores amigos, de frente ----------
+  function pintarAmigos() {
+    var ver = modo === "mis" && amigos.length > 0;
+    aTit.hidden = !ver; cTit.hidden = !ver; aUl.hidden = !ver || !amigosAbierto;
+    aUl.textContent = "";
+    if (!ver) return;
+    aTit.firstChild.textContent = tr("Amigos") + " (" + amigos.length + ")";
+    amigos.forEach(function (u) {
+      var li = el("li"), b = el("button", "chat-item"); b.type = "button";
+      if (activa && activa.otro && activa.otro.id === u.id) b.setAttribute("aria-current", "true");
+      var av = el("span"); b.appendChild(av); pintarAvatar(av, u);
+      var d = el("span", "chat-item-datos"), fila = el("span", "chat-item-fila");
+      fila.appendChild(el("span", "chat-item-nombre", u.nombre));
+      d.appendChild(fila);
+      d.appendChild(el("span", "chat-item-texto", u.puede ? "@" + u.usuario : tr("No recibe mensajes tuyos")));
+      b.appendChild(d);
+      if (u.mejor) { var st = svg("M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"); st.setAttribute("class", "chat-estrella"); st.setAttribute("aria-label", tr("Mejor amigo")); b.appendChild(st); }
+      if (!u.puede) b.disabled = true;
+      b.addEventListener("click", function () { abrirCon(u); });
+      li.appendChild(b); aUl.appendChild(li);
+    });
+  }
+  function cargarAmigos() {
+    if (A.chatAmigos == null || modo !== "mis") return;
+    A.chatAmigos().then(function (r) {
+      if (!r || !r.ok) return;
+      var h = JSON.stringify(r.amigos);
+      if (h === huellaAmigos) return;
+      huellaAmigos = h; amigos = r.amigos || []; pintarAmigos();
+      pedirAvatares(amigos, pintarAmigos);
+    });
+  }
+  aTit.addEventListener("click", function () { amigosAbierto = !amigosAbierto; aTit.setAttribute("aria-expanded", String(amigosAbierto)); pintarAmigos(); });
+
   // ---------- Lista de conversaciones ----------
   function itemConv(c) {
     var li = el("li");
@@ -92,6 +167,16 @@
     if (c.no_leidos > 0) b.appendChild(el("span", "chat-item-num", c.no_leidos > 99 ? "99+" : String(c.no_leidos)));
     b.addEventListener("click", function () { abrir(c); });
     li.appendChild(b);
+    if (modo === "mis") {
+      // Eliminar la conversación: clic derecho o el botón de los tres puntos (también con teclado y en el móvil)
+      var mas = el("button", "chat-item-mas"); mas.type = "button"; mas.setAttribute("aria-label", tr("Opciones de la conversación"));
+      var pts = document.createElementNS(SVG, "svg"); pts.setAttribute("viewBox", "0 0 24 24"); pts.setAttribute("aria-hidden", "true");
+      [6, 12, 18].forEach(function (y) { var ci = document.createElementNS(SVG, "circle"); ci.setAttribute("cx", "12"); ci.setAttribute("cy", String(y)); ci.setAttribute("r", "1.8"); pts.appendChild(ci); });
+      mas.appendChild(pts);
+      mas.addEventListener("click", function (e) { e.stopPropagation(); var r = mas.getBoundingClientRect(); abrirMenu({ clientX: r.left, clientY: r.bottom + 4 }, c); });
+      li.appendChild(mas);
+      li.addEventListener("contextmenu", function (e) { e.preventDefault(); abrirMenu(e, c); });
+    }
     return li;
   }
   function pintarLista() {
@@ -111,7 +196,7 @@
       var h = JSON.stringify(r.conversaciones);
       if (h !== huellaLista) {
         huellaLista = h; convs = r.conversaciones || [];
-        pintarLista();
+        pintarLista(); pintarAmigos();
         var todos = [];
         convs.forEach(function (c) { if (c.otro) todos.push(c.otro); });
         pedirAvatares(todos, function () { pintarLista(); if (activa) pintarCabecera(); });
@@ -166,7 +251,7 @@
     }
     msgs = []; visto = 0; huellaChat = "";
     mostrarChat();
-    pintarLista();
+    pintarLista(); pintarAmigos();
     msgsEl.textContent = "";
     refrescarChat(true);
     if (window.matchMedia && !window.matchMedia("(max-width: 760px)").matches && !activa.mod) txt.focus();
@@ -222,7 +307,9 @@
         }
         var vivos = {}; (r.vivos || []).forEach(function (i) { vivos[i] = true; });
         var antes = msgs.length;
-        msgs = msgs.filter(function (m) { return vivos[m.id] || m.id > (r.vivos && r.vivos.length ? r.vivos[r.vivos.length - 1] : 0) || m.pendiente; });
+        // Lo que ya no está entre los últimos mensajes del servidor se borró (el autor o la moderación): se quita sin recargar
+        var piso = r.completo ? -Infinity : (r.vivos && r.vivos.length ? r.vivos[0] : -Infinity);
+        msgs = msgs.filter(function (m) { return vivos[m.id] || m.pendiente || m.id < piso; });
         if (msgs.length !== antes) cambio = true;
         (r.mensajes || []).forEach(function (m) { if (!msgs.some(function (x) { return x.id === m.id; })) { msgs.push(m); cambio = true; } });
         msgs.sort(function (a, b) { return a.id - b.id; });
@@ -317,9 +404,9 @@
     $("tab-mod").setAttribute("aria-selected", String(m === "mod"));
     $("chat-buscar").classList.toggle("oculto", m === "mod");
     pintarResultados(null);
-    convs = []; huellaLista = ""; pintarLista();
+    convs = []; huellaLista = ""; pintarLista(); pintarAmigos();
     if (!silencio) cerrarChat();
-    cargarLista();
+    cargarLista(); if (m === "mis") { huellaAmigos = ""; cargarAmigos(); }
   }
   $("tab-mis").addEventListener("click", function () { cambiarModo("mis"); });
   $("tab-mod").addEventListener("click", function () { cambiarModo("mod"); });
@@ -327,14 +414,17 @@
 
   function iniciar() {
     if (A.estado() !== "usuario") return;   // los invitados no llegan aquí: auth.js muestra el aviso
+    cargarAmigos();
     cargarLista().then(function () {
       var par = null;
       try { par = new URLSearchParams(location.search).get("con"); } catch (e) { /* nada */ }
       if (par && RE_ID.test(par)) {
         var c = convs.filter(function (x) { return x.otro && x.otro.id === par; })[0];
         if (c) abrir(c);
+        else A.chatUsuario(par).then(function (r) { if (r && r.ok && r.usuario.puede) { abrirCon(r.usuario); pedirAvatares([r.usuario], pintarCabecera); } });
       }
     });
+    tAmigos = setInterval(function () { if (!document.hidden) cargarAmigos(); }, P_AMIGOS);
     tLista = setInterval(function () { if (!document.hidden) cargarLista(); }, P_LISTA);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { cargarLista(); refrescarChat(false); } });
   }

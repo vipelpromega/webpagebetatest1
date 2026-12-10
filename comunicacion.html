@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/auth.css">
   <link rel="stylesheet" href="css/motion.css">
+  <link rel="stylesheet" href="css/tarjeta.css">
   <link rel="stylesheet" href="css/comunicacion.css">
   <link rel="stylesheet" href="css/mensajes.css">
   <link rel="stylesheet" href="css/tarjeta.css">
@@ -85,6 +86,9 @@
             <input type="search" id="chat-q" class="chat-q" maxlength="30" autocomplete="off" placeholder="Buscar personas para escribirles" aria-label="Buscar personas para escribirles">
           </div>
           <ul class="chat-resultados" id="chat-res" hidden></ul>
+          <button type="button" class="chat-sec" id="chat-amigos-tit" aria-expanded="true" aria-controls="chat-amigos" hidden><span>Amigos</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <ul class="chat-amigos" id="chat-amigos" hidden></ul>
+          <h3 class="chat-sec chat-sec-t" id="chat-convs-tit" hidden>Conversaciones</h3>
           <ul class="chat-convs" id="chat-convs" aria-live="off"></ul>
           <p class="nota chat-vacio" id="chat-vacio" hidden>Todavía no tienes conversaciones. Busca a alguien arriba para escribirle.</p>
         </aside>
