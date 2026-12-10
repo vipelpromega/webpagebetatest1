@@ -50,8 +50,24 @@
 
   // ---------- Imagen (encuadre y degradado) ----------
   function ajuste(a) { a = a || {}; function n(v, d, lo, hi) { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; } return { x: n(a.x, 50, 0, 100), y: n(a.y, 50, 0, 100), zoom: n(a.zoom, 100, 100, 300), giro: n(a.giro, 0, 0, 359) }; }
-  function ajustar(i, a) { a = ajuste(a); i.style.objectPosition = a.x + "% " + a.y + "%"; i.style.setProperty("--zoom", String(a.zoom / 100)); i.style.setProperty("--giro", a.giro + "deg"); }
-  function imgNodo(src, cls, aj) { var w = el("div", cls), i = document.createElement("img"); i.className = "ev-i"; i.alt = ""; i.decoding = "async"; i.draggable = false; i.src = src; ajustar(i, aj); w.appendChild(i); return w; }
+  // Desplazamiento vertical máximo (px) que deja la imagen girada y ampliada cubriendo todo el recuadro
+  function holguraY(w, h, giro, zoom) {
+    var th = giro * Math.PI / 180, c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th)), R = Math.hypot(w, h) * zoom / 2;
+    var A = (w * c + h * s) / 2, B = (w * s + h * c) / 2, m = Infinity;
+    if (s > 1e-6) m = Math.min(m, (R - A) / s); if (c > 1e-6) m = Math.min(m, (R - B) / c);
+    return Math.max(0, m === Infinity ? 0 : m);
+  }
+  function calcY(i) {
+    var w = i.parentNode, a = i._aj; if (!w || !a) return;
+    var sm = holguraY(w.clientWidth, w.clientHeight, a.giro, a.zoom / 100); i._smax = sm;
+    i.style.setProperty("--dy", ((50 - a.y) / 50 * sm).toFixed(1) + "px");
+  }
+  function ajustar(i, a) {
+    a = ajuste(a); i._aj = a; i.style.objectPosition = a.x + "% 50%";
+    i.style.setProperty("--zoom", String(a.zoom / 100)); i.style.setProperty("--giro", a.giro + "deg"); calcY(i);
+    if (!i._ro && window.ResizeObserver && i.parentNode) { i._ro = new ResizeObserver(function () { calcY(i); }); i._ro.observe(i.parentNode); }
+  }
+  function imgNodo(src, cls, aj) { var w = el("div", cls), i = document.createElement("img"); i.className = "ev-i"; i.alt = ""; i.decoding = "async"; i.draggable = false; i.src = src; w.appendChild(i); ajustar(i, aj); return w; }
   function reducir(fl) {
     return new Promise(function (res, rej) {
       var fr = new FileReader(); fr.onerror = function () { rej(); };
@@ -239,9 +255,9 @@
     var arr = null;
     vistaI.addEventListener("pointerdown", function (e) { if (!imagen) return; arr = { x: e.clientX, y: e.clientY, ax: aj.x, ay: aj.y }; try { vistaI.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
     vistaI.addEventListener("pointermove", function (e) {
-      if (!arr) return; var r = vistaI.getBoundingClientRect(), k = aj.zoom / 100;
+      if (!arr) return; var r = vistaI.getBoundingClientRect(), k = aj.zoom / 100, sm = imgEl && imgEl.firstChild._smax || 0;
       aj.x = Math.max(0, Math.min(100, arr.ax - (e.clientX - arr.x) / (r.width * Math.max(k - 1, .35)) * 100));
-      aj.y = Math.max(0, Math.min(100, arr.ay - (e.clientY - arr.y) / (r.height * Math.max(k - 1, .35)) * 100)); sync();
+      if (sm > 1) aj.y = Math.max(0, Math.min(100, arr.ay - (e.clientY - arr.y) / sm * 50)); sync();
     });
     vistaI.addEventListener("pointerup", function () { arr = null; }); vistaI.addEventListener("pointercancel", function () { arr = null; });
     vistaI.addEventListener("wheel", function (e) { if (!imagen) return; e.preventDefault(); aj.zoom = Math.max(100, Math.min(300, aj.zoom - e.deltaY * .2)); sync(); }, { passive: false });
