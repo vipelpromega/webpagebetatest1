@@ -228,7 +228,7 @@
       cab.addEventListener("click", () => { clearTimeout(t); poner(!tarjeta.classList.contains("abierta")); });
       return { cerrarPronto() { clearTimeout(t); t = setTimeout(() => poner(false), 900); }, cerrar() { clearTimeout(t); poner(false); } };
     }
-    const plegEstado = plegable("vis-estado"), plegSeg = plegable("vis-seg");
+    const plegEstado = plegable("vis-estado"), plegSeg = plegable("vis-seg"), plegMsg = plegable("vis-msg");
     // Un bloque de casillas que se guarda solo
     function bloqueModos(nombre, plegado, msgEl, guardarFn, extra) {
       const cajas = Array.from(document.querySelectorAll('input[name="' + nombre + '"]'));
@@ -267,6 +267,8 @@
       { pintar: (m) => { caja.hidden = m.indexOf("todos") < 0; }, alCambiar: (m) => { if (m.indexOf("todos") < 0) chk.checked = false; } });
     const segBloque = bloqueModos("vis-seg", plegSeg, document.getElementById("vis-seg-msg"),
       (m) => A.guardarVisibilidadSeguim(m));
+    const msgBloque = bloqueModos("vis-msg", plegMsg, document.getElementById("vis-msg-msg"),
+      (m) => A.guardarVisibilidadMensajes(m));
     chk.addEventListener("change", () => { estadoBloque.guardar(); plegEstado.cerrarPronto(); });
     chk.disabled = true;
     A.miVisibilidad().then((r) => {
@@ -274,6 +276,7 @@
       chk.disabled = !r.ok;
       estadoBloque.cargar(r.visibilidades, r.ok);
       segBloque.cargar(r.seguim, r.ok);
+      msgBloque.cargar(r.mensajes, r.ok);
     });
   })();
 

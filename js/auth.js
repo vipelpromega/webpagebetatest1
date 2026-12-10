@@ -503,6 +503,11 @@
     imagen: "La imagen del proyecto no es válida (usa JPG, PNG o WebP).",
     icono: "El icono del evento no es válido (usa ICO o PNG).",
     fecha_orden: "La fecha de fin no puede ser anterior a la de inicio.",
+    texto_vacio: "Escribe un mensaje.",
+    texto_largo: "El mensaje es demasiado largo (máximo 1000 caracteres).",
+    no_puede: "Esta persona no recibe mensajes tuyos.",
+    rapido: "Estás enviando mensajes muy rápido. Espera un momento.",
+    limite_chats: "Has iniciado demasiadas conversaciones nuevas. Inténtalo más tarde.",
     limite_eventos: "Se alcanzó el máximo de eventos (50). Borra alguno antes de crear otro.",
     limite_proyectos: "Se alcanzó el máximo de proyectos (50). Borra alguno antes de crear otro.",
     titulo_largo: "El título es demasiado largo (máx. 80 caracteres).",
@@ -824,7 +829,7 @@
     var s = leerSesion();
     if (!s) return Promise.resolve({ ok: false, error: "sin_sesion" });
     return rpc("mi_visibilidad", { p_token: s.token }).then(function (r) {
-      return r.ok ? { ok: true, visibilidades: r.visibilidades || ["todos"], invitados: !!r.invitados, estado: r.estado || "en_linea", seguim: r.seguim || ["todos"] } : { ok: false, error: r.error || "error" };
+      return r.ok ? { ok: true, visibilidades: r.visibilidades || ["todos"], invitados: !!r.invitados, estado: r.estado || "en_linea", seguim: r.seguim || ["todos"], mensajes: r.mensajes || ["todos"] } : { ok: false, error: r.error || "error" };
     });
   }
   function guardarEstado(estado) {
@@ -839,6 +844,13 @@
     if (!s) return Promise.resolve({ ok: false, error: "sin_sesion" });
     return rpc("guardar_visibilidad_seguim", { p_token: s.token, p_modos: modos }).then(function (r) {
       return r.ok ? { ok: true, seguim: r.seguim || [] } : { ok: false, error: r.error || "error" };
+    });
+  }
+  function guardarVisibilidadMensajes(modos) {
+    var s = leerSesion();
+    if (!s) return Promise.resolve({ ok: false, error: "sin_sesion" });
+    return rpc("guardar_visibilidad_mensajes", { p_token: s.token, p_modos: modos }).then(function (r) {
+      return r.ok ? { ok: true, mensajes: r.mensajes || [] } : { ok: false, error: r.error || "error" };
     });
   }
   function listaSeguimiento(id, tipo) {
@@ -918,6 +930,16 @@
     guardarEstado: guardarEstado,
     guardarVisibilidad: guardarVisibilidad,
     guardarVisibilidadSeguim: guardarVisibilidadSeguim,
+    guardarVisibilidadMensajes: guardarVisibilidadMensajes,
+    chatNoLeidos: function () { return conSesion("chat_no_leidos", {}); },
+    chatConversaciones: function () { return conSesion("chat_conversaciones", {}); },
+    chatAvatares: function (ids) { return conSesion("chat_avatares", { p_ids: ids }); },
+    chatBuscar: function (q) { return conSesion("chat_buscar", { p_q: q }); },
+    chatMensajes: function (conv, desde) { return conSesion("chat_mensajes", { p_conv: conv, p_desde: desde || 0 }); },
+    chatEnviar: function (dest, texto) { return conSesion("chat_enviar", { p_dest: dest, p_texto: texto }); },
+    chatBorrar: function (id) { return conSesion("chat_borrar", { p_id: id }); },
+    chatModConversaciones: function () { return conSesion("chat_mod_conversaciones", {}); },
+    chatModMensajes: function (conv) { return conSesion("chat_mod_mensajes", { p_conv: conv }); },
     listaSeguimiento: listaSeguimiento,
     preferenciasDeCuenta: preferenciasDeCuenta,
     guardarPreferenciasDeCuenta: guardarPreferenciasDeCuenta,

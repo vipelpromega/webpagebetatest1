@@ -14,6 +14,7 @@
   <script src="js/auth.js"></script>
   <script src="js/presencia.js"></script>
   <script src="js/mensajes.js"></script>
+  <script src="js/chat-aviso.js"></script>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/auth.css">
   <link rel="stylesheet" href="css/motion.css">
@@ -55,6 +56,11 @@
         </ul>
       </div>
     </div>
+    <a class="side-btn" data-acceso="miembro" href="comunicacion.html" aria-label="Comunicación" data-tooltip="Comunicación">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/></svg>
+      <span class="label">Comunicación</span>
+      <span class="side-badge" id="chat-badge" hidden></span>
+    </a>
     <a class="side-btn bottom" href="configuracion.html" aria-label="Configuración" data-tooltip="Configuración" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       <span class="label">Configuración</span>
@@ -401,6 +407,28 @@
                   <label class="vis-op"><input type="checkbox" name="vis-seg" value="nadie"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Nadie</span><span class="vis-desc">Solo tú podrás ver estas listas.</span></span></label>
                 </div>
                 <p class="f-error vis-msg" id="vis-seg-msg" role="status"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="setting-card vis-card" data-vis-card>
+            <button type="button" class="vis-cab" id="vis-msg-cab" aria-expanded="false" aria-controls="vis-msg-cuerpo">
+              <span class="setting-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg></span>
+              <span class="vis-cab-texto"><span class="setting-title">¿Quién te puede enviar mensajes?</span><span class="setting-desc">Controla quién puede escribirte en Comunicación. Las conversaciones que ya existen se conservan. Puedes elegir varias opciones; se guarda solo al elegir.</span></span>
+              <span class="vis-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+            </button>
+            <div class="vis-despl" id="vis-msg-cuerpo" role="region" aria-labelledby="vis-msg-cab" inert>
+              <div class="vis-despl-int">
+                <div class="vis-cuerpo">
+                <div class="vis-opciones" role="group" aria-label="¿Quién te puede enviar mensajes?">
+                  <label class="vis-op"><input type="checkbox" name="vis-msg" value="todos"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Todos</span><span class="vis-desc">Todos los usuarios registrados podrán escribirte.</span></span></label>
+                  <label class="vis-op"><input type="checkbox" name="vis-msg" value="amigos"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Amigos</span><span class="vis-desc">Tus amigos podrán escribirte.</span></span></label>
+                  <label class="vis-op"><input type="checkbox" name="vis-msg" value="mejores_amigos"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Mejores amigos</span><span class="vis-desc">Tus mejores amigos podrán escribirte.</span></span></label>
+                  <label class="vis-op"><input type="checkbox" name="vis-msg" value="seguidos"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Personas que sigo</span><span class="vis-desc">Los usuarios a los que sigues podrán escribirte.</span></span></label>
+                  <label class="vis-op"><input type="checkbox" name="vis-msg" value="seguidores"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Seguidores</span><span class="vis-desc">Los usuarios que te siguen podrán escribirte.</span></span></label>
+                  <label class="vis-op"><input type="checkbox" name="vis-msg" value="nadie"><span class="vis-check" aria-hidden="true"></span><span class="vis-texto"><span class="vis-titulo">Nadie</span><span class="vis-desc">Nadie podrá iniciar una conversación contigo; tú sí puedes escribir a otros.</span></span></label>
+                </div>
+                <p class="f-error vis-msg" id="vis-msg-msg" role="status"></p>
                 </div>
               </div>
             </div>

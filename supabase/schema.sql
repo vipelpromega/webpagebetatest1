@@ -803,7 +803,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'sesion');
   end if;
   return jsonb_build_object('ok', true, 'visibilidades', to_jsonb(v.visibilidades), 'invitados', v.visible_invitados, 'estado', v.estado_manual,
-                            'seguim', to_jsonb(v.visibilidades_seguim));
+                            'seguim', to_jsonb(v.visibilidades_seguim), 'mensajes', to_jsonb(v.visibilidades_mensajes));
 end $$;
 
 drop function if exists public.guardar_visibilidad(text, text, boolean);
@@ -4106,3 +4106,266 @@ revoke all on function public.listar_eventos(text), public.crear_evento(text, te
   public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb, text), public.borrar_evento(text, uuid) from public, anon, authenticated;
 grant execute on function public.listar_eventos(text), public.crear_evento(text, text, text, text, timestamptz, timestamptz, text, jsonb, text),
   public.editar_evento(text, uuid, text, text, text, timestamptz, timestamptz, text, jsonb, text), public.borrar_evento(text, uuid) to anon, authenticated;
+
+-- =====================================================================
+--  Comunicación: mensajes privados (solo texto) entre cuentas.
+--  Los invitados no tienen acceso (no tienen sesión). Cada cuenta elige quién le puede escribir
+--  (mismas opciones que el estado). Los fundadores y @yauyo pueden ver y borrar mensajes (moderación).
+--  Las tablas no tienen permisos: todo pasa por funciones que comprueban la sesión y la participación.
+-- =====================================================================
+alter table public.usuarios add column if not exists visibilidades_mensajes text[] not null default array['todos'];
+alter table public.usuarios drop constraint if exists usuarios_visibilidades_mensajes_check;
+alter table public.usuarios add constraint usuarios_visibilidades_mensajes_check
+  check (cardinality(visibilidades_mensajes) between 1 and 6
+         and visibilidades_mensajes <@ array['todos', 'amigos', 'mejores_amigos', 'seguidos', 'seguidores', 'nadie']);
+
+-- Una conversación privada por pareja (a < b); leido_* = último mensaje que cada uno ha visto
+create table if not exists public.conversaciones (
+  id       uuid primary key default gen_random_uuid(),
+  a        uuid not null references public.usuarios (id) on delete cascade,
+  b        uuid not null references public.usuarios (id) on delete cascade,
+  inicia   uuid not null references public.usuarios (id) on delete cascade,
+  creado   timestamptz not null default now(),
+  ultimo   timestamptz not null default now(),
+  leido_a  bigint not null default 0,
+  leido_b  bigint not null default 0,
+  check (a < b),
+  unique (a, b)
+);
+create index if not exists conversaciones_b_idx on public.conversaciones (b);
+alter table public.conversaciones enable row level security;
+revoke all on table public.conversaciones from public, anon, authenticated;
+
+create table if not exists public.chat_mensajes (
+  id     bigint generated always as identity primary key,
+  conv   uuid not null references public.conversaciones (id) on delete cascade,
+  de     uuid not null references public.usuarios (id) on delete cascade,
+  texto  text not null check (char_length(texto) between 1 and 1000),
+  creado timestamptz not null default now()
+);
+create index if not exists chat_mensajes_conv_idx on public.chat_mensajes (conv, id);
+alter table public.chat_mensajes enable row level security;
+revoke all on table public.chat_mensajes from public, anon, authenticated;
+
+-- ¿Puede «p_de» escribirle a «p_dest»? (cuenta activa, sin bloqueo entre ambos y según su ajuste «¿Quién te puede enviar mensajes?»)
+create or replace function privado.puede_escribir(p_dest uuid, p_de uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_dest is not null and p_de is not null and p_dest <> p_de
+     and exists (select 1 from public.usuarios u
+                  where u.id = p_dest and not u.suspendida
+                    and privado.ve_seguim(u.id, u.visibilidades_mensajes, p_de))
+     and not privado.bloqueado_entre(p_dest, p_de)
+$$;
+
+create or replace function privado.chat_no_leidos(p_uid uuid)
+returns int language sql stable security definer set search_path = '' as $$
+  select coalesce(sum((select count(*) from public.chat_mensajes m
+                        where m.conv = c.id and m.de <> p_uid
+                          and m.id > case when c.a = p_uid then c.leido_a else c.leido_b end)), 0)::int
+    from public.conversaciones c
+   where (c.a = p_uid or c.b = p_uid)
+     and not privado.bloqueado_entre(c.a, c.b)
+$$;
+
+-- Ajuste de privacidad
+create or replace function public.guardar_visibilidad_mensajes(p_token text, p_modos text[])
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; m text[];
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_modos is null or cardinality(p_modos) > 6
+     or not (p_modos <@ array['todos', 'amigos', 'mejores_amigos', 'seguidos', 'seguidores', 'nadie']) then
+    return jsonb_build_object('ok', false, 'error', 'visibilidad');
+  end if;
+  select coalesce(array_agg(x order by x), '{}') into m from (select distinct unnest(p_modos) x) t;
+  if 'nadie' = any (m) or cardinality(m) = 0 then m := array['nadie']; end if;
+  update public.usuarios set visibilidades_mensajes = m where id = v.id;
+  return jsonb_build_object('ok', true, 'mensajes', to_jsonb(m));
+end $$;
+
+-- Contador de no leídos (la barra lateral lo consulta cada pocos segundos)
+create or replace function public.chat_no_leidos(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'n', privado.chat_no_leidos(v.id), 'mod', privado.puede_eventos(v.id));
+end $$;
+
+-- Mis conversaciones, la más reciente primero. «av» = huella de la foto: la foto se pide aparte (chat_avatares) solo si cambió.
+create or replace function public.chat_conversaciones(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  return jsonb_build_object('ok', true, 'mod', privado.puede_eventos(v.id), 'conversaciones', coalesce((
+    select jsonb_agg(x.j order by x.ultimo desc) from (
+      select c.ultimo, jsonb_build_object(
+        'id', c.id,
+        'otro', jsonb_build_object('id', o.id, 'nombre', o.nombre, 'usuario', o.usuario, 'av', case when o.avatar is null then null else md5(o.avatar) end),
+        'texto', (select left(m.texto, 80) from public.chat_mensajes m where m.conv = c.id order by m.id desc limit 1),
+        'de_mi', (select m.de = v.id from public.chat_mensajes m where m.conv = c.id order by m.id desc limit 1),
+        'en', c.ultimo,
+        'no_leidos', (select count(*) from public.chat_mensajes m where m.conv = c.id and m.de <> v.id
+                       and m.id > case when c.a = v.id then c.leido_a else c.leido_b end),
+        'puede', privado.puede_escribir(o.id, v.id)) j
+        from public.conversaciones c
+        join public.usuarios o on o.id = case when c.a = v.id then c.b else c.a end
+       where (c.a = v.id or c.b = v.id) and not o.suspendida
+       order by c.ultimo desc limit 100) x), '[]'::jsonb));
+end $$;
+
+-- Fotos de perfil de otras cuentas (máximo 30 por llamada), solo de quienes tienen foto
+create or replace function public.chat_avatares(p_token text, p_ids uuid[])
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if p_ids is null or cardinality(p_ids) > 30 then return jsonb_build_object('ok', false, 'error', 'limite'); end if;
+  return jsonb_build_object('ok', true, 'avatares', coalesce((
+    select jsonb_agg(jsonb_build_object('id', u.id, 'av', md5(u.avatar), 'avatar', u.avatar))
+      from public.usuarios u where u.id = any (p_ids) and u.avatar is not null and not u.suspendida), '[]'::jsonb));
+end $$;
+
+-- Buscar cuentas para empezar una conversación (por nombre o usuario; máximo 8)
+create or replace function public.chat_buscar(p_token text, p_q text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; q text;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  q := lower(btrim(regexp_replace(coalesce(p_q, ''), '[%_\\]', '', 'g')));
+  if char_length(q) < 2 or char_length(q) > 30 then return jsonb_build_object('ok', true, 'usuarios', '[]'::jsonb); end if;
+  return jsonb_build_object('ok', true, 'usuarios', coalesce((
+    select jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre, 'usuario', t.usuario, 'av', t.av, 'puede', t.puede) order by t.nombre)
+      from (select u.id, u.nombre, u.usuario, case when u.avatar is null then null else md5(u.avatar) end av, privado.puede_escribir(u.id, v.id) puede
+              from public.usuarios u
+             where u.id <> v.id and not u.suspendida and not privado.bloqueado_entre(u.id, v.id)
+               and (lower(u.usuario) like q || '%' or lower(u.nombre) like '%' || q || '%')
+             order by (lower(u.usuario) = q) desc, u.nombre limit 8) t), '[]'::jsonb));
+end $$;
+
+-- Mensajes de una conversación mía. p_desde = último id que ya tiene la página (0 = cargar los últimos 100).
+-- «vivos» son los ids de los últimos 100 (para quitar los borrados) y «visto» lo último que leyó la otra persona. Al pedirlos quedan leídos.
+create or replace function public.chat_mensajes(p_token text, p_conv uuid, p_desde bigint default 0)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; c public.conversaciones; o public.usuarios; mx bigint;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select * into c from public.conversaciones where id = p_conv and (a = v.id or b = v.id);
+  if c.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  select * into o from public.usuarios where id = case when c.a = v.id then c.b else c.a end;
+  select max(id) into mx from public.chat_mensajes where conv = c.id;
+  if mx is not null then
+    update public.conversaciones set leido_a = greatest(leido_a, case when a = v.id then mx else 0 end),
+                                     leido_b = greatest(leido_b, case when b = v.id then mx else 0 end)
+     where id = c.id and ((a = v.id and leido_a < mx) or (b = v.id and leido_b < mx));
+  end if;
+  return jsonb_build_object('ok', true,
+    'otro', jsonb_build_object('id', o.id, 'nombre', o.nombre, 'usuario', o.usuario, 'av', case when o.avatar is null then null else md5(o.avatar) end),
+    'puede', privado.puede_escribir(o.id, v.id),
+    'visto', case when c.a = v.id then c.leido_b else c.leido_a end,
+    'vivos', coalesce((select jsonb_agg(m.id order by m.id) from (select id from public.chat_mensajes where conv = c.id order by id desc limit 100) m), '[]'::jsonb),
+    'mensajes', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'de', m.de, 'texto', m.texto, 'creado', m.creado) order by m.id)
+                            from (select * from public.chat_mensajes where conv = c.id and id > greatest(coalesce(p_desde, 0), 0)
+                                   order by id desc limit 100) m), '[]'::jsonb));
+end $$;
+
+-- Enviar un mensaje a otra cuenta (crea la conversación si no existe)
+create or replace function public.chat_enviar(p_token text, p_dest uuid, p_texto text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; t text; c public.conversaciones; n bigint; x uuid; y uuid;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  t := btrim(regexp_replace(replace(coalesce(p_texto, ''), E'\r', ''), '[\x01-\x09\x0B-\x1F\x7F]', '', 'g'));
+  if t = '' then return jsonb_build_object('ok', false, 'error', 'texto_vacio'); end if;
+  if char_length(t) > 1000 then return jsonb_build_object('ok', false, 'error', 'texto_largo'); end if;
+  if p_dest is null or p_dest = v.id or not exists (select 1 from public.usuarios where id = p_dest and not suspendida) then
+    return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  if not privado.puede_escribir(p_dest, v.id) then return jsonb_build_object('ok', false, 'error', 'no_puede'); end if;
+  if (select count(*) from public.chat_mensajes where de = v.id and creado > now() - interval '60 seconds') >= 20 then
+    return jsonb_build_object('ok', false, 'error', 'rapido'); end if;
+  x := least(v.id, p_dest); y := greatest(v.id, p_dest);
+  select * into c from public.conversaciones where a = x and b = y;
+  if c.id is null then
+    if (select count(*) from public.conversaciones where inicia = v.id and creado > now() - interval '1 hour') >= 10 then
+      return jsonb_build_object('ok', false, 'error', 'limite_chats'); end if;
+    insert into public.conversaciones (a, b, inicia) values (x, y, v.id) on conflict (a, b) do nothing;
+    select * into c from public.conversaciones where a = x and b = y;
+  end if;
+  insert into public.chat_mensajes (conv, de, texto) values (c.id, v.id, t) returning id into n;
+  update public.conversaciones set ultimo = now(),
+         leido_a = case when a = v.id then n else leido_a end,
+         leido_b = case when b = v.id then n else leido_b end
+   where id = c.id;
+  -- se conservan los últimos 1000 mensajes de cada conversación
+  delete from public.chat_mensajes where id in (select id from public.chat_mensajes where conv = c.id order by id desc offset 1000);
+  return jsonb_build_object('ok', true, 'conv', c.id, 'id', n);
+end $$;
+
+-- Borrar un mensaje: el autor el suyo; la moderación (fundadores y @yauyo) cualquiera
+create or replace function public.chat_borrar(p_token text, p_id bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; m public.chat_mensajes; k int;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  select * into m from public.chat_mensajes where id = p_id;
+  if m.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  if m.de <> v.id and not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  delete from public.chat_mensajes where id = p_id;
+  get diagnostics k = row_count;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Moderación (solo fundadores y @yauyo): todas las conversaciones y sus mensajes, sin marcarlos como leídos
+create or replace function public.chat_mod_conversaciones(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  return jsonb_build_object('ok', true, 'conversaciones', coalesce((
+    select jsonb_agg(x.j order by x.ultimo desc) from (
+      select c.ultimo, jsonb_build_object('id', c.id, 'en', c.ultimo,
+        'a', jsonb_build_object('id', ua.id, 'nombre', ua.nombre, 'usuario', ua.usuario),
+        'b', jsonb_build_object('id', ub.id, 'nombre', ub.nombre, 'usuario', ub.usuario),
+        'texto', (select left(m.texto, 80) from public.chat_mensajes m where m.conv = c.id order by m.id desc limit 1)) j
+        from public.conversaciones c
+        join public.usuarios ua on ua.id = c.a
+        join public.usuarios ub on ub.id = c.b
+       order by c.ultimo desc limit 200) x), '[]'::jsonb));
+end $$;
+
+create or replace function public.chat_mod_mensajes(p_token text, p_conv uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v public.usuarios; c public.conversaciones; ua public.usuarios; ub public.usuarios;
+begin
+  v := privado.usuario_de_token(p_token);
+  if v.id is null then return jsonb_build_object('ok', false, 'error', 'sesion'); end if;
+  if not privado.puede_eventos(v.id) then return jsonb_build_object('ok', false, 'error', 'no_autorizado'); end if;
+  select * into c from public.conversaciones where id = p_conv;
+  if c.id is null then return jsonb_build_object('ok', false, 'error', 'no_existe'); end if;
+  select * into ua from public.usuarios where id = c.a;
+  select * into ub from public.usuarios where id = c.b;
+  return jsonb_build_object('ok', true,
+    'a', jsonb_build_object('id', ua.id, 'nombre', ua.nombre, 'usuario', ua.usuario),
+    'b', jsonb_build_object('id', ub.id, 'nombre', ub.nombre, 'usuario', ub.usuario),
+    'mensajes', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'de', m.de, 'texto', m.texto, 'creado', m.creado) order by m.id)
+                            from (select * from public.chat_mensajes where conv = c.id order by id desc limit 200) m), '[]'::jsonb));
+end $$;
+
+revoke all on function privado.puede_escribir(uuid, uuid), privado.chat_no_leidos(uuid) from public, anon, authenticated;
+revoke all on function public.guardar_visibilidad_mensajes(text, text[]), public.chat_no_leidos(text), public.chat_conversaciones(text),
+  public.chat_avatares(text, uuid[]), public.chat_buscar(text, text), public.chat_mensajes(text, uuid, bigint), public.chat_enviar(text, uuid, text),
+  public.chat_borrar(text, bigint), public.chat_mod_conversaciones(text), public.chat_mod_mensajes(text, uuid) from public, anon, authenticated;
+grant execute on function public.guardar_visibilidad_mensajes(text, text[]), public.chat_no_leidos(text), public.chat_conversaciones(text),
+  public.chat_avatares(text, uuid[]), public.chat_buscar(text, text), public.chat_mensajes(text, uuid, bigint), public.chat_enviar(text, uuid, text),
+  public.chat_borrar(text, bigint), public.chat_mod_conversaciones(text), public.chat_mod_mensajes(text, uuid) to anon, authenticated;
