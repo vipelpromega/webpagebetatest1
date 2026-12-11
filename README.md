@@ -197,6 +197,11 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - **Eliminar conversación**: clic derecho (o el botón de tres puntos) → solo desaparece para ti; la otra persona la conserva y reaparece, con los mensajes nuevos, si te escribe.
 - **Botón «Enviar mensaje» en el perfil**: solo aparece si su ajuste «¿Quién te puede enviar mensajes?» te lo permite (nunca para invitados ni en tu propio perfil).
 - Los mensajes borrados (por su autor o por la moderación) desaparecen solos en la otra pantalla, sin recargar (cada 2 s).
+- **«Escribiendo…» y en línea**: en la cabecera de la conversación y como punto verde en el avatar; el estado respeta «¿Quién puede ver tu estado?».
+- **Responder** a un mensaje concreto (cita; al tocarla salta y resalta el original) y **reaccionar** con 👍 ❤️ 😂 😮 😢 🙏 (una por persona; repetirla la quita). Las acciones aparecen al pasar el cursor sobre el mensaje.
+- **Editar** tus mensajes hasta 15 minutos después de enviarlos (queda la marca «editado»). Los cambios, reacciones y borrados llegan solos a la otra pantalla.
+- **Fijar** (hasta 5) y **silenciar** conversaciones desde el menú del clic derecho; las silenciadas no cuentan en el contador de la barra lateral.
+- **Buscar dentro de una conversación** (lupa de la cabecera) y **«Ver mensajes anteriores»** (se cargan de 50 en 50).
 - Buscar personas por nombre o usuario, contador de no leídos en la barra lateral, «Visto», borrar tus propios mensajes (pulsando dos veces). Se actualiza solo cada pocos segundos (sondeo; no usa Realtime).
 - **Moderación**: fundadores y `@yauyo` ven la pestaña «Moderación» (todas las conversaciones, solo lectura sin marcar como leído) y pueden borrar cualquier mensaje. Los mensajes no están cifrados de extremo a extremo.
 - Límites: 20 mensajes por minuto y 10 conversaciones nuevas por hora por cuenta.

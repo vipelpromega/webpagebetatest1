@@ -17,7 +17,11 @@
   var lUl = $("chat-convs"), lVacio = $("chat-vacio"), resUl = $("chat-res"), q = $("chat-q"),
       ph = $("chat-ph"), abierto = $("chat-abierto"), msgsEl = $("chat-msgs"), form = $("chat-form"), txt = $("chat-texto"),
       btnEnviar = $("chat-enviar"), errEl = $("chat-error"), noPuede = $("chat-nopuede"), modAviso = $("chat-mod-aviso"),
-      tabs = $("chat-tabs"), aUl = $("chat-amigos"), aTit = $("chat-amigos-tit"), cTit = $("chat-convs-tit");
+      tabs = $("chat-tabs"), aUl = $("chat-amigos"), aTit = $("chat-amigos-tit"), cTit = $("chat-convs-tit"), lErr = $("chat-lista-error"),
+      citaBar = $("chat-cita"), citaTipo = $("chat-cita-tipo"), citaTxt = $("chat-cita-txt"),
+      bBtn = $("chat-busca-btn"), bBar = $("chat-busca-barra"), bQ = $("chat-busca-q"), bRes = $("chat-busca-res");
+  var EMOJIS = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
+  var T_EDITAR = 15 * 60 * 1000;
 
   var yo = null;                 // mi id (se deduce de los mensajes)
   var modo = "mis";              // "mis" | "mod"
@@ -27,6 +31,7 @@
   var msgs = [], visto = 0, huellaChat = "";
   var avCache = {};              // id -> { av, avatar }
   var pidiendo = {};
+  var respondiendo = null, editando = null, hayMas = false, cargandoAnt = false, ultAviso = 0, picker = null, bT = null, bSeq = 0;
   var tLista = null, tChat = null, cargandoLista = false, cargandoChat = false, enviando = false, buscaSeq = 0, buscaT = null;
 
   // ---------- Avatares (la lista trae solo una huella; la foto se pide aparte y se guarda) ----------
@@ -52,6 +57,9 @@
       if (alLlegar) alLlegar();
     }, function () { ids.forEach(function (i) { delete pidiendo[i]; }); });
   }
+
+  // Avatar con el punto verde de «en línea»
+  function conPunto(av, u) { var w = el("span", "chat-av"); w.appendChild(av); if (u && u.estado === "online") w.classList.add("en-linea"); return w; }
 
   // ---------- Fechas ----------
   function horaCorta(iso) { var d = new Date(iso); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -92,21 +100,40 @@
       }, function () { si.disabled = false; err.textContent = tr("Ocurrió un error. Inténtalo de nuevo."); });
     });
   }
+  function ajustarConv(c, sil, fij) {
+    lErr.textContent = "";
+    A.chatAjustar(c.id, sil, fij).then(function (r) {
+      if (r && r.ok) { huellaLista = ""; cargarLista(); window.dispatchEvent(new Event("chat-leido")); }
+      else lErr.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo guardar.");
+    });
+  }
   function abrirMenu(ev, c) {
     cerrarMenu();
     var m = el("div", "tz-menu"); m.setAttribute("role", "menu");
-    var b = el("button", "tz-menu-op peligro"); b.type = "button"; b.setAttribute("role", "menuitem");
-    b.appendChild(svg("M4 7h16|M9 7V4h6v3|M6.5 7l1 13h9l1-13|M10 11v6M14 11v6")); b.appendChild(el("span", "", tr("Eliminar conversación")));
-    b.addEventListener("click", function () { cerrarMenu(); confirmarEliminar(c); });
-    m.appendChild(b); document.body.appendChild(m); menu = m;
+    function op(txt, icono, fn, peligro) {
+      var b = el("button", "tz-menu-op" + (peligro ? " peligro" : "")); b.type = "button"; b.setAttribute("role", "menuitem");
+      b.appendChild(svg(icono)); b.appendChild(el("span", "", tr(txt)));
+      b.addEventListener("click", function () { cerrarMenu(); fn(); }); m.appendChild(b); return b;
+    }
+    var primero = op(c.fijada ? "Quitar de fijados" : "Fijar arriba", "M9 4h6l-1 5 3 3v2H7v-2l3-3z|M12 14v6", function () { ajustarConv(c, null, !c.fijada); });
+    op(c.silenciada ? "Activar notificaciones" : "Silenciar notificaciones", c.silenciada ? "M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5z|M10 20a2 2 0 0 0 4 0" : "M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5z|M10 20a2 2 0 0 0 4 0|M4 4l16 16", function () { ajustarConv(c, !c.silenciada, null); });
+    op("Eliminar conversación", "M4 7h16|M9 7V4h6v3|M6.5 7l1 13h9l1-13|M10 11v6M14 11v6", function () { confirmarEliminar(c); }, true);
+    document.body.appendChild(m); menu = m;
     var x = ev.clientX || 20, y = ev.clientY || 20;
     m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + "px";
     m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + "px";
-    b.focus();
+    primero.focus();
   }
   document.addEventListener("pointerdown", function (e) { if (menu && !menu.contains(e.target)) cerrarMenu(); }, true);
   window.addEventListener("scroll", cerrarMenu, true); window.addEventListener("resize", cerrarMenu); window.addEventListener("blur", cerrarMenu);
-  document.addEventListener("keydown", function (e) { if (menu && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarMenu(); } }, true);
+  document.addEventListener("keydown", function (e) {
+    if (!menu) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarMenu(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); var ops = Array.prototype.slice.call(menu.querySelectorAll("button")), i = ops.indexOf(document.activeElement);
+      ops[(i + (e.key === "ArrowDown" ? 1 : ops.length - 1)) % ops.length].focus();
+    }
+  }, true);
 
   // ---------- Amigos y mejores amigos, de frente ----------
   function pintarAmigos() {
@@ -118,7 +145,7 @@
     amigos.forEach(function (u) {
       var li = el("li"), b = el("button", "chat-item"); b.type = "button";
       if (activa && activa.otro && activa.otro.id === u.id) b.setAttribute("aria-current", "true");
-      var av = el("span"); b.appendChild(av); pintarAvatar(av, u);
+      var av = el("span"); pintarAvatar(av, u); b.appendChild(conPunto(av, u));
       var d = el("span", "chat-item-datos"), fila = el("span", "chat-item-fila");
       fila.appendChild(el("span", "chat-item-nombre", u.nombre));
       d.appendChild(fila);
@@ -148,7 +175,8 @@
     var b = el("button", "chat-item"); b.type = "button";
     if (c.no_leidos > 0) b.classList.add("sin-leer");
     if (activa && activa.id && activa.id === c.id) b.setAttribute("aria-current", "true");
-    var av = el("span"); b.appendChild(av);
+    var av = el("span"); b.appendChild(conPunto(av, c.otro));
+    if (c.silenciada) b.classList.add("silenciada");
     var datos = el("span", "chat-item-datos"), fila = el("span", "chat-item-fila");
     var nombre, sub;
     if (c.a) {   // moderación: A ↔ B
@@ -159,6 +187,8 @@
       pintarAvatar(av, c.otro);
     }
     fila.appendChild(el("span", "chat-item-nombre", nombre));
+    if (c.fijada) { var pin = svg("M9 4h6l-1 5 3 3v2H7v-2l3-3z|M12 14v6"); pin.setAttribute("class", "chat-item-ico"); pin.setAttribute("aria-label", tr("Fijada")); fila.appendChild(pin); }
+    if (c.silenciada) { var sil = svg("M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5z|M10 20a2 2 0 0 0 4 0|M4 4l16 16"); sil.setAttribute("class", "chat-item-ico"); sil.setAttribute("aria-label", tr("Silenciada")); fila.appendChild(sil); }
     fila.appendChild(el("span", "chat-item-hora", horaLista(c.en)));
     datos.appendChild(fila);
     sub = (c.de_mi ? tr("Tú") + ": " : "") + (c.texto || "");
@@ -238,7 +268,7 @@
     if (ya) { abrir(ya); return; }
     cambiarModo("mis", true);
     activa = { id: null, otro: { id: u.id, nombre: u.nombre, usuario: u.usuario, av: u.av || null }, puede: true, mod: false };
-    msgs = []; visto = 0; huellaChat = "";
+    msgs = []; visto = 0; huellaChat = ""; hayMas = false; cancelarCita(); cerrarBusqueda();
     mostrarChat();
     pintarMsgs(true);
     txt.focus();
@@ -249,7 +279,7 @@
     } else {
       activa = { id: c.id, otro: c.otro, puede: c.puede !== false, mod: false };
     }
-    msgs = []; visto = 0; huellaChat = "";
+    msgs = []; visto = 0; huellaChat = ""; hayMas = false; cancelarCita(); cerrarBusqueda();
     mostrarChat();
     pintarLista(); pintarAmigos();
     msgsEl.textContent = "";
@@ -266,25 +296,28 @@
     clearInterval(tChat); tChat = setInterval(function () { if (!document.hidden) refrescarChat(false); }, P_CHAT);
   }
   function cerrarChat() {
-    activa = null; msgs = [];
+    activa = null; msgs = []; cancelarCita(); cerrarBusqueda(); cerrarPicker();
     clearInterval(tChat); tChat = null;
     abierto.hidden = true; ph.hidden = false; raiz.classList.remove("abierto");
     pintarLista();
   }
   function pintarCabecera() {
     if (!activa) return;
-    var av = $("chat-cab-av"), nombre = $("chat-cab-nombre"), sub = $("chat-cab-sub");
+    var av = $("chat-cab-av"), wrap = $("chat-cab-wrap"), nombre = $("chat-cab-nombre"), sub = $("chat-cab-sub");
+    bBtn.hidden = !!activa.mod || !activa.id;
     if (activa.mod) {
-      av.className = ""; av.textContent = ""; av.hidden = true;
+      wrap.hidden = true;
       nombre.textContent = activa.a.nombre + " ↔ " + activa.b.nombre; nombre.removeAttribute("href");
-      sub.textContent = "@" + activa.a.usuario + " · @" + activa.b.usuario;
+      sub.textContent = "@" + activa.a.usuario + " · @" + activa.b.usuario; sub.classList.remove("escribiendo");
       return;
     }
-    av.hidden = false;
+    wrap.hidden = false;
     pintarAvatar(av, activa.otro);
+    wrap.classList.toggle("en-linea", activa.otro.estado === "online");
     nombre.textContent = activa.otro.nombre;
     if (RE_ID.test(activa.otro.id)) nombre.href = "perfil.html?id=" + encodeURIComponent(activa.otro.id);
-    sub.textContent = "@" + activa.otro.usuario;
+    sub.classList.toggle("escribiendo", !!activa.escribiendo);
+    sub.textContent = activa.escribiendo ? tr("escribiendo…") : "@" + activa.otro.usuario + (activa.otro.estado === "online" ? " · " + tr("En línea") : "");
   }
   function refrescarChat(primera) {
     if (!activa || !activa.id || cargandoChat) return Promise.resolve();
@@ -313,9 +346,21 @@
         if (msgs.length !== antes) cambio = true;
         (r.mensajes || []).forEach(function (m) { if (!msgs.some(function (x) { return x.id === m.id; })) { msgs.push(m); cambio = true; } });
         msgs.sort(function (a, b) { return a.id - b.id; });
+        // Cambios de los mensajes que ya tengo: editados y reacciones (también las que se quitaron)
+        var meta = {}; (r.meta || []).forEach(function (x) { meta[x.id] = x; });
+        msgs.forEach(function (m) {
+          if (!vivos[m.id]) return;
+          var x = meta[m.id], rx = x ? x.rx : [];
+          if (JSON.stringify(m.rx || []) !== JSON.stringify(rx)) { m.rx = rx; cambio = true; }
+          if (x && x.ed && (m.ed !== x.ed || m.texto !== x.texto)) { m.ed = x.ed; m.texto = x.texto; cambio = true; }
+        });
+        if (primera) hayMas = !r.completo;
         var v = Number(r.visto) || 0; if (v !== visto) { visto = v; cambio = true; }
         if (r.puede !== activa.puede) { activa.puede = r.puede; noPuede.hidden = r.puede !== false; cambio = true; }
+        var antesEst = activa.otro && activa.otro.estado, antesEsc = !!activa.escribiendo;
+        activa.escribiendo = !!r.escribiendo;
         if (r.otro) { activa.otro = r.otro; pedirAvatares([r.otro], pintarCabecera); }
+        if (antesEst !== (activa.otro && activa.otro.estado) || antesEsc !== activa.escribiendo) pintarCabecera();
         if (r.mensajes && r.mensajes.length) window.dispatchEvent(new Event("chat-leido"));
       }
       if (cambio || primera) pintarMsgs(primera);
@@ -323,29 +368,166 @@
   }
 
   // ---------- Mensajes ----------
+  function nombreDe(uid) {
+    if (!activa) return "";
+    if (activa.mod) return uid === activa.a.id ? activa.a.nombre : activa.b.nombre;
+    return activa.otro && uid === activa.otro.id ? activa.otro.nombre : tr("Tú");
+  }
+  function puedeEditar(m) { return esMio(m) && !m.pendiente && Date.now() - Date.parse(m.creado) < T_EDITAR; }
   function pintarMsgs(abajo) {
     var cerca = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80;
     msgsEl.textContent = "";
-    var dia = "", ultimoMio = 0;
+    var dia = "", ultimoMio = 0, mod = !!(activa && activa.mod);
     msgs.forEach(function (m) { if (esMio(m)) ultimoMio = m.id; });
-    if (!msgs.length) msgsEl.appendChild(el("p", "nota chat-vacio", tr(activa && activa.mod ? "No hay mensajes." : "Aún no hay mensajes. Escribe el primero.")));
+    if (hayMas && activa && activa.id && !mod) {
+      var mas = el("button", "chat-anteriores", tr("Ver mensajes anteriores")); mas.type = "button";
+      mas.addEventListener("click", function () { cargarAnteriores(); });
+      msgsEl.appendChild(mas);
+    }
+    if (!msgs.length) msgsEl.appendChild(el("p", "nota chat-vacio", tr(mod ? "No hay mensajes." : "Aún no hay mensajes. Escribe el primero.")));
     msgs.forEach(function (m) {
       var d = new Date(m.creado), k = isNaN(d) ? "" : claveDia(d);
       if (k !== dia) { dia = k; msgsEl.appendChild(el("div", "chat-dia", etiquetaDia(m.creado))); }
       var mio = esMio(m);
-      var fila = el("div", "chat-m" + (mio ? " mio" : ""));
+      var fila = el("div", "chat-m" + (mio ? " mio" : "")); fila.setAttribute("data-id", String(m.id));
+      if (m.responde) {
+        var cita = el("button", "chat-cita-m"); cita.type = "button";
+        cita.appendChild(el("span", "chat-cita-n", m.rde ? nombreDe(m.rde) : ""));
+        cita.appendChild(el("span", "chat-cita-t" + (m.rt == null ? " borrado" : ""), m.rt != null ? m.rt : tr("Mensaje eliminado")));
+        cita.addEventListener("click", function () { saltarA(m.responde); });
+        fila.appendChild(cita);
+      }
       fila.appendChild(el("div", "chat-burbuja", m.texto));
+      if (m.rx && m.rx.length) {
+        var rxs = el("div", "chat-rxs");
+        m.rx.forEach(function (x) {
+          if (EMOJIS.indexOf(x.e) < 0) return;
+          var c = el("button", "chat-rx" + (x.yo ? " yo" : "")); c.type = "button"; c.disabled = mod;
+          c.appendChild(el("span", "chat-rx-e", x.e)); c.appendChild(el("span", "chat-rx-n", String(x.n)));
+          c.setAttribute("aria-label", x.e + " " + x.n); c.setAttribute("aria-pressed", String(!!x.yo));
+          c.addEventListener("click", function () { reaccionar(m, x.e); });
+          rxs.appendChild(c);
+        });
+        fila.appendChild(rxs);
+      }
       var pie = el("div", "chat-m-pie");
-      if (activa && activa.mod) pie.appendChild(el("span", "chat-m-autor", m.de === activa.a.id ? activa.a.nombre : activa.b.nombre));
+      if (mod) pie.appendChild(el("span", "chat-m-autor", nombreDe(m.de)));
       pie.appendChild(el("span", "", horaCorta(m.creado)));
+      if (m.ed) pie.appendChild(el("span", "chat-m-ed", tr("editado")));
       if (mio && m.id === ultimoMio && !m.pendiente && m.id <= visto) pie.appendChild(el("span", "", tr("Visto")));
-      if (!m.pendiente && (mio || (activa && activa.mod))) pie.appendChild(botonBorrar(m));
+      if (!m.pendiente && (mio || mod)) pie.appendChild(botonBorrar(m));
       fila.appendChild(pie);
+      if (!mod && !m.pendiente) fila.appendChild(barraAcciones(m, mio));
       msgsEl.appendChild(fila);
     });
     if (abajo || cerca) msgsEl.scrollTop = msgsEl.scrollHeight;
   }
   function esMio(m) { return activa && !activa.mod && activa.otro && m.de !== activa.otro.id; }
+
+  // Acciones al pasar el cursor: responder, reaccionar y (en lo propio, 15 min) editar
+  function barraAcciones(m, mio) {
+    var b = el("div", "chat-acc");
+    function bt(cls, etiqueta, icono, fn) {
+      var x = el("button", "chat-acc-b " + cls); x.type = "button"; x.setAttribute("aria-label", tr(etiqueta)); x.setAttribute("data-tooltip", tr(etiqueta));
+      x.appendChild(svg(icono)); x.addEventListener("click", function (e) { e.stopPropagation(); fn(x); }); b.appendChild(x);
+    }
+    bt("acc-resp", "Responder", "M10 8L4 13l6 5v-3.5c5 0 8 1.5 10 5.5-.5-6-3.5-10-10-10.5z", function () { iniciarCita(m, false); });
+    bt("acc-rx", "Reaccionar", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M8.5 14.2a4.2 4.2 0 0 0 7 0|M9 9.5h.01M15 9.5h.01", function (x) { abrirPicker(x, m); });
+    if (puedeEditar(m)) bt("acc-ed", "Editar", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z|M13.5 6.5l4 4", function () { iniciarCita(m, true); });
+    return b;
+  }
+  function cerrarPicker() { if (picker) { picker.remove(); picker = null; } }
+  function abrirPicker(ancla, m) {
+    cerrarPicker();
+    var d = el("div", "chat-emojis"); d.setAttribute("role", "menu");
+    EMOJIS.forEach(function (e) {
+      var b = el("button", "chat-emoji", e); b.type = "button"; b.setAttribute("role", "menuitem"); b.setAttribute("aria-label", e);
+      b.addEventListener("click", function () { cerrarPicker(); reaccionar(m, e); });
+      d.appendChild(b);
+    });
+    document.body.appendChild(d); picker = d;
+    var r = ancla.getBoundingClientRect();
+    d.style.left = Math.max(8, Math.min(r.left - d.offsetWidth / 2 + r.width / 2, window.innerWidth - d.offsetWidth - 8)) + "px";
+    d.style.top = Math.max(8, r.top - d.offsetHeight - 6) + "px";
+    d.querySelector("button").focus();
+  }
+  document.addEventListener("pointerdown", function (e) { if (picker && !picker.contains(e.target)) cerrarPicker(); }, true);
+  document.addEventListener("keydown", function (e) { if (picker && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarPicker(); } }, true);
+  msgsEl.addEventListener("scroll", cerrarPicker);
+  function reaccionar(m, emoji) {
+    errEl.textContent = "";
+    A.chatReaccionar(m.id, emoji).then(function (r) {
+      if (r && r.ok) { m.rx = r.rx || []; pintarMsgs(false); }
+      else errEl.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo guardar.");
+    });
+  }
+
+  // Responder / editar: una barra sobre la caja de texto
+  function iniciarCita(m, editar) {
+    errEl.textContent = "";
+    respondiendo = editar ? null : m; editando = editar ? m : null;
+    citaTipo.textContent = editar ? tr("Editando mensaje") : tr("Respondiendo a") + " " + nombreDe(m.de);
+    citaTxt.textContent = editar ? "" : m.texto.slice(0, 100);
+    citaBar.hidden = false;
+    if (editar) { txt.value = m.texto; autoAlto(); }
+    txt.focus();
+  }
+  function cancelarCita() {
+    var estabaEditando = !!editando;
+    respondiendo = null; editando = null; citaBar.hidden = true;
+    if (estabaEditando) { txt.value = ""; autoAlto(); }
+  }
+  $("chat-cita-x").addEventListener("click", function () { cancelarCita(); txt.focus(); });
+
+  // Mensajes anteriores y salto a un mensaje (cita o resultado de la búsqueda)
+  function cargarAnteriores() {
+    if (!activa || !activa.id || !msgs.length || cargandoAnt) return Promise.resolve();
+    cargandoAnt = true; var id = activa.id;
+    return A.chatAntes(id, msgs[0].id).then(function (r) {
+      cargandoAnt = false;
+      if (!activa || activa.id !== id || !r || !r.ok) return;
+      var ya = {}; msgs.forEach(function (m) { ya[m.id] = true; });
+      msgs = (r.mensajes || []).filter(function (m) { return !ya[m.id]; }).concat(msgs);
+      hayMas = !!r.hay_mas;
+      var alto = msgsEl.scrollHeight, top = msgsEl.scrollTop;
+      pintarMsgs(false); msgsEl.scrollTop = top + (msgsEl.scrollHeight - alto);
+    }, function () { cargandoAnt = false; });
+  }
+  function saltarA(id) {
+    var intentos = 0;
+    (function paso() {
+      var n = msgsEl.querySelector('[data-id="' + id + '"]');
+      if (n) { n.scrollIntoView({ block: "center" }); n.classList.add("resalta"); setTimeout(function () { n.classList.remove("resalta"); }, 1800); return; }
+      if (!hayMas || intentos++ > 12 || !activa || !activa.id) return;
+      cargarAnteriores().then(paso);
+    })();
+  }
+
+  // Buscar dentro de la conversación
+  function cerrarBusqueda() { bBar.hidden = true; bBtn.setAttribute("aria-pressed", "false"); bQ.value = ""; bRes.hidden = true; bRes.textContent = ""; bSeq++; }
+  bBtn.addEventListener("click", function () {
+    if (bBar.hidden) { bBar.hidden = false; bBtn.setAttribute("aria-pressed", "true"); bQ.focus(); } else cerrarBusqueda();
+  });
+  bQ.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); cerrarBusqueda(); } });
+  bQ.addEventListener("input", function () {
+    clearTimeout(bT);
+    bT = setTimeout(function () {
+      var texto = bQ.value.trim(), n = ++bSeq;
+      if (texto.length < 2 || !activa || !activa.id) { bRes.hidden = true; bRes.textContent = ""; return; }
+      A.chatBuscarEn(activa.id, texto).then(function (r) {
+        if (n !== bSeq || !r || !r.ok) return;
+        bRes.textContent = ""; bRes.hidden = false;
+        if (!(r.resultados || []).length) { var li0 = el("li"); li0.appendChild(el("p", "nota chat-vacio", tr("No se encontró ningún mensaje."))); bRes.appendChild(li0); return; }
+        r.resultados.forEach(function (x) {
+          var li = el("li"), b = el("button", "chat-res-m"); b.type = "button";
+          b.appendChild(el("span", "chat-res-f", nombreDe(x.de) + " · " + etiquetaDia(x.creado) + " " + horaCorta(x.creado)));
+          b.appendChild(el("span", "chat-res-t", x.texto));
+          b.addEventListener("click", function () { bRes.hidden = true; saltarA(x.id); });
+          li.appendChild(b); bRes.appendChild(li);
+        });
+      });
+    }, 300);
+  });
   function botonBorrar(m) {
     var b = el("button", "chat-m-borrar", tr("Borrar")); b.type = "button";
     var t = null;
@@ -366,9 +548,16 @@
 
   // ---------- Enviar ----------
   function autoAlto() { txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight, 140) + "px"; }
-  txt.addEventListener("input", autoAlto);
+  txt.addEventListener("input", function () {
+    autoAlto();
+    // «escribiendo…»: se avisa como mucho cada 3 s mientras hay texto
+    if (!activa || !activa.id || activa.mod || editando || !txt.value.trim()) return;
+    var ahora = Date.now();
+    if (ahora - ultAviso > 3000) { ultAviso = ahora; A.chatEscribiendo(activa.id); }
+  });
   txt.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+    else if (e.key === "Escape" && (respondiendo || editando)) { e.preventDefault(); cancelarCita(); }
   });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -377,15 +566,25 @@
     if (!texto) return;
     errEl.textContent = "";
     enviando = true; btnEnviar.disabled = true;
-    var conv = activa.id, dest = activa.otro.id;
-    A.chatEnviar(dest, texto).then(function (r) {
+    if (editando) {
+      var em = editando;
+      A.chatEditar(em.id, texto).then(function (r) {
+        enviando = false; btnEnviar.disabled = false;
+        if (!r || !r.ok) { errEl.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo guardar."); return; }
+        if (em.texto !== texto) { em.texto = texto; em.ed = new Date().toISOString(); }
+        cancelarCita(); pintarMsgs(false); huellaLista = ""; cargarLista();
+      }, function () { enviando = false; btnEnviar.disabled = false; errEl.textContent = tr("No se pudo guardar."); });
+      return;
+    }
+    var conv = activa.id, dest = activa.otro.id, resp = respondiendo ? respondiendo.id : null;
+    A.chatEnviar(dest, texto, resp).then(function (r) {
       enviando = false; btnEnviar.disabled = false;
       if (!r || !r.ok) {
         errEl.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo enviar.");
         if (r && r.error === "no_puede") { activa.puede = false; noPuede.hidden = false; }
         return;
       }
-      txt.value = ""; autoAlto();
+      txt.value = ""; autoAlto(); cancelarCita();
       if (!conv && activa && activa.otro.id === dest) {
         activa.id = r.conv;
         clearInterval(tChat); tChat = setInterval(function () { if (!document.hidden) refrescarChat(false); }, P_CHAT);

@@ -90,6 +90,7 @@
           <ul class="chat-amigos" id="chat-amigos" hidden></ul>
           <h3 class="chat-sec chat-sec-t" id="chat-convs-tit" hidden>Conversaciones</h3>
           <ul class="chat-convs" id="chat-convs" aria-live="off"></ul>
+          <p class="f-error chat-lista-error" id="chat-lista-error" role="status"></p>
           <p class="nota chat-vacio" id="chat-vacio" hidden>Todavía no tienes conversaciones. Busca a alguien arriba para escribirle.</p>
         </aside>
 
@@ -103,12 +104,23 @@
               <button type="button" class="panel-icono chat-volver" id="chat-volver" aria-label="Volver a las conversaciones" data-tooltip="Volver">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
               </button>
-              <span id="chat-cab-av" aria-hidden="true"></span>
+              <span class="chat-av" id="chat-cab-wrap"><span id="chat-cab-av" aria-hidden="true"></span></span>
               <div class="chat-cab-datos"><a class="chat-cab-nombre" id="chat-cab-nombre"></a><span class="chat-cab-sub" id="chat-cab-sub"></span></div>
+              <button type="button" class="panel-icono chat-busca-btn" id="chat-busca-btn" aria-pressed="false" aria-label="Buscar en la conversación" data-tooltip="Buscar en la conversación">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+              </button>
+            </div>
+            <div class="chat-busca-barra" id="chat-busca-barra" hidden>
+              <input type="search" id="chat-busca-q" class="chat-q chat-busca-q" maxlength="50" autocomplete="off" placeholder="Buscar en la conversación" aria-label="Buscar en la conversación">
+              <ul class="chat-busca-res" id="chat-busca-res" hidden></ul>
             </div>
             <div class="chat-mod-aviso" id="chat-mod-aviso" hidden>Modo moderación: estás leyendo una conversación ajena. Solo puedes borrar mensajes.</div>
             <div class="chat-msgs" id="chat-msgs" role="log" aria-live="polite" aria-label="Mensajes" tabindex="0"></div>
             <p class="chat-nopuede" id="chat-nopuede" role="status" hidden>Esta persona ya no recibe mensajes tuyos. Puedes leer el historial.</p>
+            <div class="chat-cita" id="chat-cita" hidden>
+              <span class="chat-cita-info"><span class="chat-cita-tipo" id="chat-cita-tipo"></span><span class="chat-cita-txt" id="chat-cita-txt"></span></span>
+              <button type="button" class="panel-icono chat-cita-x" id="chat-cita-x" aria-label="Cancelar" data-tooltip="Cancelar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
             <form class="chat-form" id="chat-form" autocomplete="off">
               <textarea id="chat-texto" class="chat-texto" rows="1" maxlength="1000" placeholder="Escribe un mensaje" aria-label="Escribe un mensaje"></textarea>
               <button type="submit" class="btn chat-enviar" id="chat-enviar" aria-label="Enviar">
