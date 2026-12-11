@@ -193,7 +193,11 @@ Los latidos del fondo solo salen en la pantalla completa de un temporizador si e
 Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los invitados ven el candado y la página queda bloqueada.
 - **Solo conversaciones privadas y solo texto** (hasta 1000 caracteres; Enter envía, Shift+Enter hace salto de línea). Se conservan los últimos 1000 mensajes por conversación.
 - **¿Quién te puede enviar mensajes?** (Configuración → Visibilidad): Todos, Amigos, Mejores amigos, Personas que sigo, Seguidores o Nadie (se pueden combinar; se guarda al elegir). Se aplica a quien inicia o continúa la conversación; el historial se sigue viendo. Un bloqueo impide escribir en los dos sentidos.
-- **Amigos de frente**: tus amigos y mejores amigos (con estrella) aparecen arriba en la lista, plegable, sin buscarlos. Quien no recibe mensajes tuyos sale atenuado.
+- **Menú del mensaje**: al hacer clic (o clic derecho / Enter) en un mensaje se abre una lista con una fila de reacciones y: *Responder*, *Editar* (solo lo propio, 15 min), *Reenviar*, *Copiar*, *Fijar/Desfijar*, *Seleccionar*, *Reportar* (solo mensajes ajenos) y *Eliminar*.
+- **Reenviar**: eliges a quién (tus conversaciones o buscando) y se envía con la marca «Reenviado». **Copiar**: al portapapeles; varios mensajes salen como «[hora] Nombre: texto». **Fijar**: hasta 3 por conversación; una barra arriba muestra el último y salta al mensaje (clic para recorrerlos).
+- **Seleccionar**: modo de selección múltiple (Copiar, Reenviar, Eliminar; Esc para salir).
+- **Eliminar**: «para mí» (solo lo oculta a quien lo hace) o «para todos» (solo mensajes propios). Lo ajeno solo se elimina para mí.
+- **Reportar**: motivo (spam, acoso, inapropiado, otro) y detalle opcional; la otra persona no se entera. Los fundadores tienen la pestaña **Reportes** (con contador de pendientes): ver conversación, resolver, o borrar el mensaje y resolver.
 - **Eliminar conversación**: clic derecho (o el botón de tres puntos) → solo desaparece para ti; la otra persona la conserva y reaparece, con los mensajes nuevos, si te escribe.
 - **Botón «Enviar mensaje» en el perfil**: solo aparece si su ajuste «¿Quién te puede enviar mensajes?» te lo permite (nunca para invitados ni en tu propio perfil).
 - Los mensajes borrados (por su autor o por la moderación) desaparecen solos en la otra pantalla, sin recargar (cada 2 s).

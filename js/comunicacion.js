@@ -12,12 +12,12 @@
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   var RE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var RE_AVATAR = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/;
-  var P_LISTA = 3000, P_CHAT = 2000, P_AMIGOS = 20000;
+  var P_LISTA = 3000, P_CHAT = 2000;
 
   var lUl = $("chat-convs"), lVacio = $("chat-vacio"), resUl = $("chat-res"), q = $("chat-q"),
       ph = $("chat-ph"), abierto = $("chat-abierto"), msgsEl = $("chat-msgs"), form = $("chat-form"), txt = $("chat-texto"),
       btnEnviar = $("chat-enviar"), errEl = $("chat-error"), noPuede = $("chat-nopuede"), modAviso = $("chat-mod-aviso"),
-      tabs = $("chat-tabs"), aUl = $("chat-amigos"), aTit = $("chat-amigos-tit"), cTit = $("chat-convs-tit"), lErr = $("chat-lista-error"),
+      tabs = $("chat-tabs"), lErr = $("chat-lista-error"), fijadoBtn = $("chat-fijado"), selBar = $("chat-sel"), toastEl = $("chat-toast"),
       citaBar = $("chat-cita"), citaTipo = $("chat-cita-tipo"), citaTxt = $("chat-cita-txt"),
       bBtn = $("chat-busca-btn"), bBar = $("chat-busca-barra"), bQ = $("chat-busca-q"), bRes = $("chat-busca-res");
   var EMOJIS = ["\u{1F44D}", "\u2764\uFE0F", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
@@ -26,12 +26,13 @@
   var yo = null;                 // mi id (se deduce de los mensajes)
   var modo = "mis";              // "mis" | "mod"
   var esMod = false;
-  var convs = [], huellaLista = "", amigos = [], huellaAmigos = "", amigosAbierto = true, tAmigos = 0;
+  var convs = [], huellaLista = "", reportes = [], contRep = 0;
+  var fijados = [], fijadoIdx = 0, modoSel = false, sel = {};
   var activa = null;             // { id|null, otro:{id,nombre,usuario,av}, puede, mod, a, b }
   var msgs = [], visto = 0, huellaChat = "";
   var avCache = {};              // id -> { av, avatar }
   var pidiendo = {};
-  var respondiendo = null, editando = null, hayMas = false, cargandoAnt = false, ultAviso = 0, picker = null, bT = null, bSeq = 0;
+  var respondiendo = null, editando = null, hayMas = false, cargandoAnt = false, ultAviso = 0, bT = null, bSeq = 0;
   var tLista = null, tChat = null, cargandoLista = false, cargandoChat = false, enviando = false, buscaSeq = 0, buscaT = null;
 
   // ---------- Avatares (la lista trae solo una huella; la foto se pide aparte y se guarda) ----------
@@ -135,40 +136,6 @@
     }
   }, true);
 
-  // ---------- Amigos y mejores amigos, de frente ----------
-  function pintarAmigos() {
-    var ver = modo === "mis" && amigos.length > 0;
-    aTit.hidden = !ver; cTit.hidden = !ver; aUl.hidden = !ver || !amigosAbierto;
-    aUl.textContent = "";
-    if (!ver) return;
-    aTit.firstChild.textContent = tr("Amigos") + " (" + amigos.length + ")";
-    amigos.forEach(function (u) {
-      var li = el("li"), b = el("button", "chat-item"); b.type = "button";
-      if (activa && activa.otro && activa.otro.id === u.id) b.setAttribute("aria-current", "true");
-      var av = el("span"); pintarAvatar(av, u); b.appendChild(conPunto(av, u));
-      var d = el("span", "chat-item-datos"), fila = el("span", "chat-item-fila");
-      fila.appendChild(el("span", "chat-item-nombre", u.nombre));
-      d.appendChild(fila);
-      d.appendChild(el("span", "chat-item-texto", u.puede ? "@" + u.usuario : tr("No recibe mensajes tuyos")));
-      b.appendChild(d);
-      if (u.mejor) { var st = svg("M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"); st.setAttribute("class", "chat-estrella"); st.setAttribute("aria-label", tr("Mejor amigo")); b.appendChild(st); }
-      if (!u.puede) b.disabled = true;
-      b.addEventListener("click", function () { abrirCon(u); });
-      li.appendChild(b); aUl.appendChild(li);
-    });
-  }
-  function cargarAmigos() {
-    if (A.chatAmigos == null || modo !== "mis") return;
-    A.chatAmigos().then(function (r) {
-      if (!r || !r.ok) return;
-      var h = JSON.stringify(r.amigos);
-      if (h === huellaAmigos) return;
-      huellaAmigos = h; amigos = r.amigos || []; pintarAmigos();
-      pedirAvatares(amigos, pintarAmigos);
-    });
-  }
-  aTit.addEventListener("click", function () { amigosAbierto = !amigosAbierto; aTit.setAttribute("aria-expanded", String(amigosAbierto)); pintarAmigos(); });
-
   // ---------- Lista de conversaciones ----------
   function itemConv(c) {
     var li = el("li");
@@ -210,6 +177,7 @@
     return li;
   }
   function pintarLista() {
+    if (modo === "rep") { pintarReportes(); return; }
     lUl.textContent = "";
     convs.forEach(function (c) { lUl.appendChild(itemConv(c)); });
     lVacio.hidden = convs.length > 0;
@@ -218,15 +186,25 @@
   function cargarLista() {
     if (cargandoLista) return Promise.resolve();
     cargandoLista = true;
+    if (modo === "rep") {
+      return A.chatModReportes().then(function (r) {
+        cargandoLista = false;
+        if (modo !== "rep" || !r || !r.ok) return;
+        var h = JSON.stringify(r.reportes);
+        if (h !== huellaLista) { huellaLista = h; reportes = r.reportes || []; pintarLista(); }
+        contarReportes(reportes.filter(function (x) { return x.estado === "pendiente"; }).length);
+      }, function () { cargandoLista = false; });
+    }
     var f = modo === "mod" ? A.chatModConversaciones : A.chatConversaciones;
     return f().then(function (r) {
       cargandoLista = false;
       if (!r || !r.ok) { if (r && r.error === "sesion") return; return; }
       if (modo === "mis" && r.mod != null) mostrarTabs(!!r.mod);
+      if (esMod) A.chatNoLeidos().then(function (n) { if (n && n.ok) contarReportes(Number(n.reportes) || 0); });
       var h = JSON.stringify(r.conversaciones);
       if (h !== huellaLista) {
         huellaLista = h; convs = r.conversaciones || [];
-        pintarLista(); pintarAmigos();
+        pintarLista();
         var todos = [];
         convs.forEach(function (c) { if (c.otro) todos.push(c.otro); });
         pedirAvatares(todos, function () { pintarLista(); if (activa) pintarCabecera(); });
@@ -234,6 +212,46 @@
     }, function () { cargandoLista = false; });
   }
   function mostrarTabs(v) { esMod = v; tabs.hidden = !v; }
+  function contarReportes(n) {
+    contRep = n;
+    $("tab-rep").textContent = tr("Reportes") + (n > 0 ? " (" + n + ")" : "");
+  }
+  var MOTIVOS = { spam: "Spam o publicidad", acoso: "Acoso o insultos", inapropiado: "Contenido inapropiado", otro: "Otro motivo" };
+  function pintarReportes() {
+    lUl.textContent = "";
+    lVacio.hidden = reportes.length > 0; lVacio.textContent = tr("No hay reportes.");
+    reportes.forEach(function (r) {
+      var li = el("li", "chat-rep" + (r.estado === "pendiente" ? " pend" : ""));
+      li.appendChild(el("div", "chat-rep-cab", "@" + r.reporta.usuario + " → @" + r.autor.usuario));
+      li.appendChild(el("div", "chat-rep-mot", tr(MOTIVOS[r.motivo] || r.motivo) + (r.estado === "pendiente" ? "" : " · " + tr("Resuelto"))));
+      li.appendChild(el("div", "chat-rep-txt", r.texto));
+      if (r.detalle) li.appendChild(el("div", "chat-rep-det", r.detalle));
+      var f = el("div", "chat-rep-acc");
+      var ver = el("button", "btn secondary chat-rep-ver", tr("Ver conversación")); ver.type = "button";
+      ver.addEventListener("click", function () {
+        cambiarModo("mod", true);
+        abrir({ id: r.conv, a: r.autor, b: r.reporta }).then(function () { if (r.existe) saltarA(r.msg); });
+      });
+      f.appendChild(ver);
+      if (r.estado === "pendiente") {
+        var ok = el("button", "btn secondary chat-rep-ok", tr("Resolver")); ok.type = "button";
+        ok.addEventListener("click", function () { resolver(r, false); });
+        f.appendChild(ok);
+        if (r.existe) {
+          var bo = el("button", "btn danger chat-rep-borrar", tr("Borrar y resolver")); bo.type = "button";
+          bo.addEventListener("click", function () { resolver(r, true); });
+          f.appendChild(bo);
+        }
+      }
+      li.appendChild(f); lUl.appendChild(li);
+    });
+  }
+  function resolver(r, borrar) {
+    A.chatModResolver(r.id, borrar).then(function (x) {
+      if (x && x.ok) { huellaLista = ""; cargarLista(); aviso(tr(borrar ? "Mensaje eliminado" : "Reporte resuelto")); }
+      else aviso(A.textoError ? A.textoError(x && x.error) : tr("No se pudo guardar."));
+    });
+  }
 
   // ---------- Búsqueda ----------
   function pintarResultados(lista) {
@@ -269,6 +287,7 @@
     cambiarModo("mis", true);
     activa = { id: null, otro: { id: u.id, nombre: u.nombre, usuario: u.usuario, av: u.av || null }, puede: true, mod: false };
     msgs = []; visto = 0; huellaChat = ""; hayMas = false; cancelarCita(); cerrarBusqueda();
+    fijados = []; fijadoIdx = 0; if (modoSel) salirSel();
     mostrarChat();
     pintarMsgs(true);
     txt.focus();
@@ -280,11 +299,13 @@
       activa = { id: c.id, otro: c.otro, puede: c.puede !== false, mod: false };
     }
     msgs = []; visto = 0; huellaChat = ""; hayMas = false; cancelarCita(); cerrarBusqueda();
+    fijados = []; fijadoIdx = 0; if (modoSel) salirSel();
     mostrarChat();
-    pintarLista(); pintarAmigos();
+    pintarLista(); pintarFijado();
     msgsEl.textContent = "";
-    refrescarChat(true);
+    var pr = refrescarChat(true);
     if (window.matchMedia && !window.matchMedia("(max-width: 760px)").matches && !activa.mod) txt.focus();
+    return pr;
   }
   function mostrarChat() {
     ph.hidden = true; abierto.hidden = false; raiz.classList.add("abierto");
@@ -296,7 +317,7 @@
     clearInterval(tChat); tChat = setInterval(function () { if (!document.hidden) refrescarChat(false); }, P_CHAT);
   }
   function cerrarChat() {
-    activa = null; msgs = []; cancelarCita(); cerrarBusqueda(); cerrarPicker();
+    activa = null; msgs = []; cancelarCita(); cerrarBusqueda(); fijados = []; fijadoIdx = 0; if (modoSel) salirSel(); pintarFijado(); cerrarMenu();
     clearInterval(tChat); tChat = null;
     abierto.hidden = true; ph.hidden = false; raiz.classList.remove("abierto");
     pintarLista();
@@ -354,6 +375,8 @@
           if (JSON.stringify(m.rx || []) !== JSON.stringify(rx)) { m.rx = rx; cambio = true; }
           if (x && x.ed && (m.ed !== x.ed || m.texto !== x.texto)) { m.ed = x.ed; m.texto = x.texto; cambio = true; }
         });
+        var hf = JSON.stringify(r.fijados || []);
+        if (hf !== JSON.stringify(fijados)) { fijados = r.fijados || []; pintarFijado(); cambio = true; }
         if (primera) hayMas = !r.completo;
         var v = Number(r.visto) || 0; if (v !== visto) { visto = v; cambio = true; }
         if (r.puede !== activa.puede) { activa.puede = r.puede; noPuede.hidden = r.puede !== false; cambio = true; }
@@ -374,11 +397,22 @@
     return activa.otro && uid === activa.otro.id ? activa.otro.nombre : tr("Tú");
   }
   function puedeEditar(m) { return esMio(m) && !m.pendiente && Date.now() - Date.parse(m.creado) < T_EDITAR; }
+  function esFijado(id) { return fijados.some(function (f) { return f.id === id; }); }
+  function esMio(m) { return activa && !activa.mod && activa.otro && m.de !== activa.otro.id; }
+  function aviso(texto) {
+    toastEl.textContent = texto; toastEl.hidden = false;
+    clearTimeout(aviso.t); aviso.t = setTimeout(function () { toastEl.hidden = true; }, 2400);
+  }
+
   function pintarMsgs(abajo) {
     var cerca = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80;
     msgsEl.textContent = "";
     var dia = "", ultimoMio = 0, mod = !!(activa && activa.mod);
     msgs.forEach(function (m) { if (esMio(m)) ultimoMio = m.id; });
+    // lo seleccionado que ya no existe (lo borraron) sale de la selección
+    var hay = {}; msgs.forEach(function (m) { hay[m.id] = true; });
+    Object.keys(sel).forEach(function (k) { if (!hay[k]) delete sel[k]; });
+    if (modoSel) { if (!Object.keys(sel).length) { salirSel(); return; } actualizarSel(); }
     if (hayMas && activa && activa.id && !mod) {
       var mas = el("button", "chat-anteriores", tr("Ver mensajes anteriores")); mas.type = "button";
       mas.addEventListener("click", function () { cargarAnteriores(); });
@@ -389,7 +423,11 @@
       var d = new Date(m.creado), k = isNaN(d) ? "" : claveDia(d);
       if (k !== dia) { dia = k; msgsEl.appendChild(el("div", "chat-dia", etiquetaDia(m.creado))); }
       var mio = esMio(m);
-      var fila = el("div", "chat-m" + (mio ? " mio" : "")); fila.setAttribute("data-id", String(m.id));
+      var fila = el("div", "chat-m" + (mio ? " mio" : "") + (sel[m.id] ? " sel" : "")); fila.setAttribute("data-id", String(m.id));
+      if (m.re) {
+        var rv = el("div", "chat-reenv"); rv.appendChild(svg("M14 8l6 5-6 5v-3.5c-5 0-8 1.5-10 5.5 .5-6 3.5-10 10-10.5z")); rv.appendChild(el("span", "", tr("Reenviado")));
+        fila.appendChild(rv);
+      }
       if (m.responde) {
         var cita = el("button", "chat-cita-m"); cita.type = "button";
         cita.appendChild(el("span", "chat-cita-n", m.rde ? nombreDe(m.rde) : ""));
@@ -397,7 +435,17 @@
         cita.addEventListener("click", function () { saltarA(m.responde); });
         fila.appendChild(cita);
       }
-      fila.appendChild(el("div", "chat-burbuja", m.texto));
+      // Clic en el mensaje: lista de opciones (o marcar, si se está seleccionando)
+      var bur = el("div", "chat-burbuja", m.texto);
+      bur.tabIndex = 0; bur.setAttribute("role", "button"); bur.setAttribute("aria-haspopup", "menu");
+      bur.addEventListener("click", function (e) { if (modoSel) return; abrirMenuMsg(e, m); });
+      bur.addEventListener("contextmenu", function (e) { if (modoSel) return; e.preventDefault(); abrirMenuMsg(e, m); });
+      bur.addEventListener("keydown", function (e) {
+        if (modoSel || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault(); var r = bur.getBoundingClientRect(); abrirMenuMsg({ clientX: r.left + 20, clientY: r.bottom }, m);
+      });
+      fila.appendChild(bur);
+      fila.addEventListener("click", function () { if (modoSel) toggleSel(m); });
       if (m.rx && m.rx.length) {
         var rxs = el("div", "chat-rxs");
         m.rx.forEach(function (x) {
@@ -412,54 +460,242 @@
       }
       var pie = el("div", "chat-m-pie");
       if (mod) pie.appendChild(el("span", "chat-m-autor", nombreDe(m.de)));
+      if (esFijado(m.id)) { var pin = svg("M9 4h6l-1 5 3 3v2H7v-2l3-3z|M12 14v6"); pin.setAttribute("class", "chat-m-pin"); pin.setAttribute("aria-label", tr("Fijado")); pie.appendChild(pin); }
       pie.appendChild(el("span", "", horaCorta(m.creado)));
       if (m.ed) pie.appendChild(el("span", "chat-m-ed", tr("editado")));
       if (mio && m.id === ultimoMio && !m.pendiente && m.id <= visto) pie.appendChild(el("span", "", tr("Visto")));
-      if (!m.pendiente && (mio || mod)) pie.appendChild(botonBorrar(m));
       fila.appendChild(pie);
-      if (!mod && !m.pendiente) fila.appendChild(barraAcciones(m, mio));
       msgsEl.appendChild(fila);
     });
     if (abajo || cerca) msgsEl.scrollTop = msgsEl.scrollHeight;
   }
-  function esMio(m) { return activa && !activa.mod && activa.otro && m.de !== activa.otro.id; }
 
-  // Acciones al pasar el cursor: responder, reaccionar y (en lo propio, 15 min) editar
-  function barraAcciones(m, mio) {
-    var b = el("div", "chat-acc");
-    function bt(cls, etiqueta, icono, fn) {
-      var x = el("button", "chat-acc-b " + cls); x.type = "button"; x.setAttribute("aria-label", tr(etiqueta)); x.setAttribute("data-tooltip", tr(etiqueta));
-      x.appendChild(svg(icono)); x.addEventListener("click", function (e) { e.stopPropagation(); fn(x); }); b.appendChild(x);
+  // ---------- Menú del mensaje ----------
+  function opMenu(m, texto, icono, fn, peligro) {
+    var b = el("button", "tz-menu-op" + (peligro ? " peligro" : "")); b.type = "button"; b.setAttribute("role", "menuitem");
+    b.appendChild(svg(icono)); b.appendChild(el("span", "", tr(texto)));
+    b.addEventListener("click", function () { cerrarMenu(); fn(); }); m.appendChild(b); return b;
+  }
+  function abrirMenuMsg(ev, m) {
+    if (!activa) return;
+    cerrarMenu();
+    var mod = !!activa.mod, mio = esMio(m);
+    var mn = el("div", "tz-menu chat-menu-msg"); mn.setAttribute("role", "menu");
+    if (!mod) {
+      var fila = el("div", "chat-menu-rx");
+      EMOJIS.forEach(function (e) {
+        var b = el("button", "chat-emoji" + (m.rx && m.rx.some(function (x) { return x.yo && x.e === e; }) ? " yo" : ""), e); b.type = "button"; b.setAttribute("aria-label", e);
+        b.addEventListener("click", function () { cerrarMenu(); reaccionar(m, e); });
+        fila.appendChild(b);
+      });
+      mn.appendChild(fila);
     }
-    bt("acc-resp", "Responder", "M10 8L4 13l6 5v-3.5c5 0 8 1.5 10 5.5-.5-6-3.5-10-10-10.5z", function () { iniciarCita(m, false); });
-    bt("acc-rx", "Reaccionar", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M8.5 14.2a4.2 4.2 0 0 0 7 0|M9 9.5h.01M15 9.5h.01", function (x) { abrirPicker(x, m); });
-    if (puedeEditar(m)) bt("acc-ed", "Editar", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z|M13.5 6.5l4 4", function () { iniciarCita(m, true); });
-    return b;
+    var primero = null;
+    function op(t, ic, fn, pel) { var b = opMenu(mn, t, ic, fn, pel); if (!primero) primero = b; return b; }
+    if (!mod) {
+      op("Responder", "M10 8L4 13l6 5v-3.5c5 0 8 1.5 10 5.5-.5-6-3.5-10-10-10.5z", function () { iniciarCita(m, false); });
+      if (puedeEditar(m)) op("Editar", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z|M13.5 6.5l4 4", function () { iniciarCita(m, true); });
+      op("Reenviar", "M14 8l6 5-6 5v-3.5c-5 0-8 1.5-10 5.5 .5-6 3.5-10 10-10.5z", function () { abrirReenviar([m]); });
+    }
+    op("Copiar", "M8 8h12v12H8z|M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2", function () { copiar([m]); });
+    if (!mod) {
+      op(esFijado(m.id) ? "Desfijar" : "Fijar", "M9 4h6l-1 5 3 3v2H7v-2l3-3z|M12 14v6", function () { fijarMsg(m); });
+      op("Seleccionar", "M4 12l5 5L20 6", function () { entrarSel(m); });
+      if (!mio) op("Reportar", "M5 21V4|M5 5h12l-2 4 2 4H5", function () { abrirReporte(m); });
+    }
+    op("Eliminar", "M4 7h16|M9 7V4h6v3|M6.5 7l1 13h9l1-13|M10 11v6M14 11v6", function () { abrirEliminar([m]); }, true);
+    document.body.appendChild(mn); menu = mn;
+    var x = ev.clientX || 20, y = ev.clientY || 20;
+    mn.style.left = Math.max(8, Math.min(x, window.innerWidth - mn.offsetWidth - 8)) + "px";
+    mn.style.top = Math.max(8, Math.min(y, window.innerHeight - mn.offsetHeight - 8)) + "px";
+    primero.focus();
   }
-  function cerrarPicker() { if (picker) { picker.remove(); picker = null; } }
-  function abrirPicker(ancla, m) {
-    cerrarPicker();
-    var d = el("div", "chat-emojis"); d.setAttribute("role", "menu");
-    EMOJIS.forEach(function (e) {
-      var b = el("button", "chat-emoji", e); b.type = "button"; b.setAttribute("role", "menuitem"); b.setAttribute("aria-label", e);
-      b.addEventListener("click", function () { cerrarPicker(); reaccionar(m, e); });
-      d.appendChild(b);
-    });
-    document.body.appendChild(d); picker = d;
-    var r = ancla.getBoundingClientRect();
-    d.style.left = Math.max(8, Math.min(r.left - d.offsetWidth / 2 + r.width / 2, window.innerWidth - d.offsetWidth - 8)) + "px";
-    d.style.top = Math.max(8, r.top - d.offsetHeight - 6) + "px";
-    d.querySelector("button").focus();
-  }
-  document.addEventListener("pointerdown", function (e) { if (picker && !picker.contains(e.target)) cerrarPicker(); }, true);
-  document.addEventListener("keydown", function (e) { if (picker && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrarPicker(); } }, true);
-  msgsEl.addEventListener("scroll", cerrarPicker);
+
   function reaccionar(m, emoji) {
     errEl.textContent = "";
     A.chatReaccionar(m.id, emoji).then(function (r) {
       if (r && r.ok) { m.rx = r.rx || []; pintarMsgs(false); }
       else errEl.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo guardar.");
     });
+  }
+
+  // ---------- Copiar ----------
+  function copiar(lista) {
+    var multi = lista.length > 1;
+    var texto = lista.map(function (m) { return (multi ? "[" + horaCorta(m.creado) + "] " + nombreDe(m.de) + ": " : "") + m.texto; }).join("\n");
+    function listo() { aviso(tr("Copiado")); }
+    function respaldo() {
+      var t = document.createElement("textarea"); t.value = texto; t.setAttribute("readonly", ""); t.className = "chat-copia";
+      document.body.appendChild(t); t.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* nada */ }
+      t.remove(); if (ok) listo(); else aviso(tr("No se pudo copiar."));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(listo, respaldo); else respaldo();
+  }
+
+  // ---------- Fijar ----------
+  function fijarMsg(m) {
+    errEl.textContent = "";
+    A.chatFijar(m.id, !esFijado(m.id)).then(function (r) {
+      if (!r || !r.ok) { errEl.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo guardar."); return; }
+      refrescarChat(false);
+    });
+  }
+  function pintarFijado() {
+    var ver = activa && !activa.mod && fijados.length > 0;
+    fijadoBtn.hidden = !ver;
+    if (!ver) return;
+    if (fijadoIdx >= fijados.length) fijadoIdx = 0;
+    $("chat-fijado-txt").textContent = fijados[fijadoIdx].texto;
+    $("chat-fijado-n").textContent = fijados.length > 1 ? (fijadoIdx + 1) + "/" + fijados.length : "";
+    fijadoBtn.setAttribute("aria-label", tr("Mensaje fijado") + ": " + fijados[fijadoIdx].texto);
+  }
+  fijadoBtn.addEventListener("click", function () {
+    if (!fijados.length) return;
+    saltarA(fijados[fijadoIdx].id);
+    fijadoIdx = (fijadoIdx + 1) % fijados.length; pintarFijado();
+  });
+
+  // ---------- Seleccionar varios ----------
+  function seleccionados() { return msgs.filter(function (m) { return sel[m.id]; }); }
+  function actualizarSel() {
+    var n = Object.keys(sel).length;
+    $("chat-sel-n").textContent = n + " " + (n === 1 ? tr("seleccionado") : tr("seleccionados"));
+  }
+  function entrarSel(m) {
+    cancelarCita(); modoSel = true; sel = {}; sel[m.id] = true;
+    raiz.classList.add("seleccion"); form.hidden = true; selBar.hidden = false;
+    pintarMsgs(false);
+  }
+  function salirSel() {
+    modoSel = false; sel = {};
+    raiz.classList.remove("seleccion"); selBar.hidden = true; form.hidden = !!(activa && activa.mod);
+    if (activa) pintarMsgs(false);
+  }
+  function toggleSel(m) { if (sel[m.id]) delete sel[m.id]; else sel[m.id] = true; pintarMsgs(false); }
+  $("chat-sel-x").addEventListener("click", salirSel);
+  $("chat-sel-copiar").addEventListener("click", function () { var l = seleccionados(); if (l.length) { copiar(l); salirSel(); } });
+  $("chat-sel-reenviar").addEventListener("click", function () { var l = seleccionados(); if (l.length) abrirReenviar(l); });
+  $("chat-sel-borrar").addEventListener("click", function () { var l = seleccionados(); if (l.length) abrirEliminar(l); });
+  document.addEventListener("keydown", function (e) { if (modoSel && e.key === "Escape" && !menu && !document.querySelector(".tarjeta-fondo, .tarjeta")) { e.preventDefault(); salirSel(); } });
+
+  // ---------- Eliminar (para mí / para todos) ----------
+  function abrirEliminar(lista) {
+    var mod = !!(activa && activa.mod);
+    var todosMios = lista.every(function (m) { return esMio(m); });
+    var puedeTodos = mod || todosMios;
+    var n = lista.length, ids = lista.map(function (m) { return m.id; });
+    var cont = el("div", "tarjeta-form");
+    cont.appendChild(el("p", "nota tarjeta-desc", mod ? tr("Se eliminará para las dos personas y no se puede deshacer.")
+      : puedeTodos ? tr("Puedes eliminarlos solo para ti o para las dos personas.") : tr("Se eliminará solo para ti: la otra persona seguirá viéndolo.")));
+    var err = el("p", "f-error"); err.setAttribute("role", "alert");
+    var no = el("button", "btn secondary", tr("Cancelar")); no.type = "button";
+    var fila = el("div", "clave-botones"); fila.appendChild(no);
+    var paraMi = null, paraTodos = null;
+    if (!mod) { paraMi = el("button", "btn secondary chat-del-mi", tr("Eliminar para mí")); paraMi.type = "button"; fila.appendChild(paraMi); }
+    if (puedeTodos) { paraTodos = el("button", "btn danger chat-del-todos", mod ? tr("Eliminar") : tr("Eliminar para todos")); paraTodos.type = "button"; fila.appendChild(paraTodos); }
+    cont.append(err, fila);
+    var tj = window.Tarjeta.abrir(n === 1 ? "¿Eliminar este mensaje?" : "¿Eliminar estos mensajes?", cont, no);
+    no.addEventListener("click", tj.cerrar);
+    function hecho() {
+      tj.cerrar();
+      msgs = msgs.filter(function (m) { return ids.indexOf(m.id) < 0; }); huellaChat = "";
+      if (modoSel) salirSel(); else pintarMsgs(false);
+      huellaLista = ""; cargarLista(); window.dispatchEvent(new Event("chat-leido"));
+    }
+    function lanzar(btn, f) {
+      btn.addEventListener("click", function () {
+        [paraMi, paraTodos].forEach(function (b) { if (b) b.disabled = true; });
+        f(ids).then(function (r) {
+          if (!r || !r.ok) { [paraMi, paraTodos].forEach(function (b) { if (b) b.disabled = false; }); err.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo borrar."); return; }
+          hecho();
+        }, function () { [paraMi, paraTodos].forEach(function (b) { if (b) b.disabled = false; }); err.textContent = tr("Ocurrió un error. Inténtalo de nuevo."); });
+      });
+    }
+    if (paraMi) lanzar(paraMi, A.chatOcultarMensajes);
+    if (paraTodos) lanzar(paraTodos, A.chatBorrarVarios);
+  }
+
+  // ---------- Reportar ----------
+  function abrirReporte(m) {
+    var cont = el("div", "tarjeta-form");
+    cont.appendChild(el("p", "nota tarjeta-desc", tr("La moderación revisará este mensaje. La otra persona no sabrá que lo reportaste.")));
+    var motivos = [["spam", "Spam o publicidad"], ["acoso", "Acoso o insultos"], ["inapropiado", "Contenido inapropiado"], ["otro", "Otro motivo"]];
+    var grupo = el("div", "chat-motivos"); grupo.setAttribute("role", "radiogroup"); grupo.setAttribute("aria-label", tr("Motivo"));
+    motivos.forEach(function (x, i) {
+      var l = el("label", "chat-motivo"), r = document.createElement("input"); r.type = "radio"; r.name = "chat-motivo"; r.value = x[0]; if (i === 1) r.checked = true;
+      l.appendChild(r); l.appendChild(el("span", "", tr(x[1]))); grupo.appendChild(l);
+    });
+    var det = document.createElement("textarea"); det.className = "chat-texto chat-detalle"; det.rows = 2; det.maxLength = 200;
+    det.placeholder = tr("Detalles (opcional)"); det.setAttribute("aria-label", tr("Detalles (opcional)"));
+    var err = el("p", "f-error"); err.setAttribute("role", "alert");
+    var no = el("button", "btn secondary", tr("Cancelar")); no.type = "button";
+    var si = el("button", "btn danger", tr("Reportar")); si.type = "button";
+    var fila = el("div", "clave-botones"); fila.append(no, si);
+    cont.append(grupo, det, err, fila);
+    var tj = window.Tarjeta.abrir("Reportar mensaje", cont, grupo.querySelector("input:checked"));
+    no.addEventListener("click", tj.cerrar);
+    si.addEventListener("click", function () {
+      var mot = grupo.querySelector("input:checked"); si.disabled = true;
+      A.chatReportar(m.id, mot ? mot.value : "", det.value.trim()).then(function (r) {
+        if (!r || !r.ok) { si.disabled = false; err.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo enviar."); return; }
+        tj.cerrar(); aviso(tr("Reporte enviado. Gracias."));
+      }, function () { si.disabled = false; err.textContent = tr("Ocurrió un error. Inténtalo de nuevo."); });
+    });
+  }
+
+  // ---------- Reenviar ----------
+  function abrirReenviar(lista) {
+    var cont = el("div", "tarjeta-form chat-reenviar");
+    var inp = document.createElement("input"); inp.type = "search"; inp.className = "chat-q chat-reenv-q"; inp.maxLength = 30; inp.autocomplete = "off";
+    inp.placeholder = tr("Buscar personas"); inp.setAttribute("aria-label", tr("Buscar personas"));
+    var ul = el("ul", "chat-reenv-lista");
+    var err = el("p", "f-error"); err.setAttribute("role", "alert");
+    var no = el("button", "btn secondary", tr("Cancelar")); no.type = "button";
+    var fila = el("div", "clave-botones"); fila.appendChild(no);
+    cont.append(inp, ul, err, fila);
+    var tj = window.Tarjeta.abrir(lista.length === 1 ? "Reenviar mensaje" : "Reenviar mensajes", cont, inp);
+    no.addEventListener("click", tj.cerrar);
+    var seq = 0, enviandoR = false;
+    function enviarA(u) {
+      if (enviandoR) return; enviandoR = true; err.textContent = "";
+      var ordenados = lista.slice().sort(function (a, b) { return a.id - b.id; });
+      (function paso(i) {
+        if (i >= ordenados.length) {
+          enviandoR = false; tj.cerrar(); aviso(tr("Reenviado a") + " " + u.nombre);
+          if (modoSel) salirSel();
+          huellaLista = ""; cargarLista(); if (activa && activa.otro && activa.otro.id === u.id) refrescarChat(false);
+          return;
+        }
+        A.chatEnviar(u.id, ordenados[i].texto, null, true).then(function (r) {
+          if (!r || !r.ok) { enviandoR = false; err.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo enviar."); return; }
+          paso(i + 1);
+        }, function () { enviandoR = false; err.textContent = tr("No se pudo enviar."); });
+      })(0);
+    }
+    function pintar(us, vacioTxt) {
+      ul.textContent = "";
+      if (!us.length) { var l0 = el("li"); l0.appendChild(el("p", "nota chat-vacio", vacioTxt)); ul.appendChild(l0); return; }
+      us.forEach(function (u) {
+        var li = el("li"), b = el("button", "chat-item"); b.type = "button";
+        var av = el("span"); pintarAvatar(av, u); b.appendChild(av);
+        var d = el("span", "chat-item-datos"); d.appendChild(el("span", "chat-item-nombre", u.nombre)); d.appendChild(el("span", "chat-item-texto", "@" + u.usuario));
+        b.appendChild(d); b.addEventListener("click", function () { enviarA(u); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      pedirAvatares(us, function () { if (document.body.contains(ul)) { if (inp.value.trim().length >= 2) buscarR(); else recientes(); } });
+    }
+    function recientes() {
+      var us = convs.filter(function (c) { return c.otro && c.puede !== false; }).map(function (c) { return c.otro; });
+      pintar(us, tr("Escribe un nombre para buscar a alguien."));
+    }
+    function buscarR() {
+      var t = inp.value.trim(), n = ++seq;
+      if (t.length < 2) { recientes(); return; }
+      A.chatBuscar(t).then(function (r) { if (n === seq && r && r.ok) pintar((r.usuarios || []).filter(function (u) { return u.puede; }), tr("No se encontró a nadie.")); });
+    }
+    var tmr = null; inp.addEventListener("input", function () { clearTimeout(tmr); tmr = setTimeout(buscarR, 250); });
+    recientes();
   }
 
   // Responder / editar: una barra sobre la caja de texto
@@ -528,24 +764,6 @@
       });
     }, 300);
   });
-  function botonBorrar(m) {
-    var b = el("button", "chat-m-borrar", tr("Borrar")); b.type = "button";
-    var t = null;
-    b.addEventListener("click", function () {
-      if (!b.classList.contains("confirma")) {
-        b.classList.add("confirma"); b.textContent = tr("Pulsa otra vez para eliminar");
-        t = setTimeout(function () { b.classList.remove("confirma"); b.textContent = tr("Borrar"); }, 3000);
-        return;
-      }
-      clearTimeout(t); b.disabled = true;
-      A.chatBorrar(m.id).then(function (r) {
-        if (r && r.ok) { msgs = msgs.filter(function (x) { return x.id !== m.id; }); huellaChat = ""; pintarMsgs(false); cargarLista(); }
-        else { b.disabled = false; errEl.textContent = A.textoError ? A.textoError(r && r.error) : tr("No se pudo borrar."); }
-      });
-    });
-    return b;
-  }
-
   // ---------- Enviar ----------
   function autoAlto() { txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight, 140) + "px"; }
   txt.addEventListener("input", function () {
@@ -601,19 +819,20 @@
     modo = m;
     $("tab-mis").setAttribute("aria-selected", String(m === "mis"));
     $("tab-mod").setAttribute("aria-selected", String(m === "mod"));
-    $("chat-buscar").classList.toggle("oculto", m === "mod");
+    $("tab-rep").setAttribute("aria-selected", String(m === "rep"));
+    $("chat-buscar").classList.toggle("oculto", m !== "mis");
     pintarResultados(null);
-    convs = []; huellaLista = ""; pintarLista(); pintarAmigos();
+    convs = []; reportes = []; huellaLista = ""; pintarLista();
     if (!silencio) cerrarChat();
-    cargarLista(); if (m === "mis") { huellaAmigos = ""; cargarAmigos(); }
+    cargarLista();
   }
   $("tab-mis").addEventListener("click", function () { cambiarModo("mis"); });
   $("tab-mod").addEventListener("click", function () { cambiarModo("mod"); });
+  $("tab-rep").addEventListener("click", function () { cambiarModo("rep"); });
   $("chat-volver").addEventListener("click", cerrarChat);
 
   function iniciar() {
     if (A.estado() !== "usuario") return;   // los invitados no llegan aquí: auth.js muestra el aviso
-    cargarAmigos();
     cargarLista().then(function () {
       var par = null;
       try { par = new URLSearchParams(location.search).get("con"); } catch (e) { /* nada */ }
@@ -623,7 +842,6 @@
         else A.chatUsuario(par).then(function (r) { if (r && r.ok && r.usuario.puede) { abrirCon(r.usuario); pedirAvatares([r.usuario], pintarCabecera); } });
       }
     });
-    tAmigos = setInterval(function () { if (!document.hidden) cargarAmigos(); }, P_AMIGOS);
     tLista = setInterval(function () { if (!document.hidden) cargarLista(); }, P_LISTA);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { cargarLista(); refrescarChat(false); } });
   }
