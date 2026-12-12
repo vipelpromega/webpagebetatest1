@@ -197,6 +197,10 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - **Reenviar**: eliges a quién (tus conversaciones o buscando) y se envía con la marca «Reenviado». **Copiar**: al portapapeles; varios mensajes salen como «[hora] Nombre: texto». **Fijar**: hasta 3 por conversación; una barra arriba muestra el último y salta al mensaje (clic para recorrerlos).
 - **Seleccionar**: modo de selección múltiple (Copiar, Reenviar, Eliminar; Esc para salir).
 - **Eliminar**: «para mí» (solo lo oculta a quien lo hace) o «para todos» (solo mensajes propios). Lo ajeno solo se elimina para mí.
+- **Borradores**: lo que escribes y no envías se conserva al cambiar de conversación (y al recargar, mientras la pestaña siga abierta); en la lista aparece como «Borrador: …» en rojo. Enviar lo borra.
+- **Marcar como no leída / leída** y **Archivar** (clic derecho o ⋯ en la conversación). Lo no leído se marca con un punto y cuenta 1 en el contador; las archivadas salen de la lista, quedan bajo «Archivadas (n)» y vuelven solas si te escriben (o al fijarlas).
+- **Emojis**: botón junto a la caja de texto con un selector (se inserta donde está el cursor; Esc lo cierra, flechas para moverse).
+- El chat ocupa todo el alto disponible de la ventana.
 - **Reportar**: motivo (spam, acoso, inapropiado, otro) y detalle opcional; la otra persona no se entera. Los fundadores tienen la pestaña **Reportes** (con contador de pendientes): ver conversación, resolver, o borrar el mensaje y resolver.
 - **Eliminar conversación**: clic derecho (o el botón de tres puntos) → solo desaparece para ti; la otra persona la conserva y reaparece, con los mensajes nuevos, si te escribe.
 - **Botón «Enviar mensaje» en el perfil**: solo aparece si su ajuste «¿Quién te puede enviar mensajes?» te lo permite (nunca para invitados ni en tu propio perfil).

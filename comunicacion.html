@@ -132,7 +132,9 @@
               <span class="chat-cita-info"><span class="chat-cita-tipo" id="chat-cita-tipo"></span><span class="chat-cita-txt" id="chat-cita-txt"></span></span>
               <button type="button" class="panel-icono chat-cita-x" id="chat-cita-x" aria-label="Cancelar" data-tooltip="Cancelar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </div>
+            <div class="chat-picker" id="chat-picker" role="group" aria-label="Emojis" hidden></div>
             <form class="chat-form" id="chat-form" autocomplete="off">
+              <button type="button" class="panel-icono chat-emoji-btn" id="chat-emoji-btn" aria-label="Emojis" aria-expanded="false" aria-controls="chat-picker" data-tooltip="Emojis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button>
               <textarea id="chat-texto" class="chat-texto" rows="1" maxlength="1000" placeholder="Escribe un mensaje" aria-label="Escribe un mensaje"></textarea>
               <button type="submit" class="btn chat-enviar" id="chat-enviar" aria-label="Enviar">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg>

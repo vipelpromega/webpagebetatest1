@@ -4145,6 +4145,10 @@ alter table public.conversaciones add column if not exists silenciada_a boolean 
 alter table public.conversaciones add column if not exists silenciada_b boolean not null default false;
 alter table public.conversaciones add column if not exists fijada_a boolean not null default false;
 alter table public.conversaciones add column if not exists fijada_b boolean not null default false;
+alter table public.conversaciones add column if not exists archivada_a boolean not null default false;
+alter table public.conversaciones add column if not exists archivada_b boolean not null default false;
+alter table public.conversaciones add column if not exists nol_a boolean not null default false;
+alter table public.conversaciones add column if not exists nol_b boolean not null default false;
 alter table public.conversaciones add column if not exists escribe_a timestamptz;
 alter table public.conversaciones add column if not exists escribe_b timestamptz;
 
@@ -4254,12 +4258,14 @@ $$;
 
 create or replace function privado.chat_no_leidos(p_uid uuid)
 returns int language sql stable security definer set search_path = '' as $$
-  select coalesce(sum((select count(*) from public.chat_mensajes m
+  select coalesce(sum(greatest((select count(*) from public.chat_mensajes m
                         where m.conv = c.id and m.de <> p_uid and privado.chat_visible(m.id, p_uid)
-                          and m.id > case when c.a = p_uid then greatest(c.leido_a, c.borrado_a) else greatest(c.leido_b, c.borrado_b) end)), 0)::int
+                          and m.id > case when c.a = p_uid then greatest(c.leido_a, c.borrado_a) else greatest(c.leido_b, c.borrado_b) end),
+                       case when case when c.a = p_uid then c.nol_a else c.nol_b end then 1 else 0 end)), 0)::int
     from public.conversaciones c
    where (c.a = p_uid or c.b = p_uid)
      and not case when c.a = p_uid then c.silenciada_a else c.silenciada_b end
+     and not case when c.a = p_uid then c.archivada_a else c.archivada_b end
      and not privado.bloqueado_entre(c.a, c.b)
 $$;
 
@@ -4311,6 +4317,8 @@ begin
                        and m.id > case when c.a = v.id then greatest(c.leido_a, c.borrado_a) else greatest(c.leido_b, c.borrado_b) end),
         'silenciada', case when c.a = v.id then c.silenciada_a else c.silenciada_b end,
         'fijada', case when c.a = v.id then c.fijada_a else c.fijada_b end,
+        'archivada', case when c.a = v.id then c.archivada_a else c.archivada_b end,
+        'no_leida', case when c.a = v.id then c.nol_a else c.nol_b end,
         'puede', privado.puede_escribir(o.id, v.id)) j
         from public.conversaciones c
         join public.usuarios o on o.id = case when c.a = v.id then c.b else c.a end
@@ -4365,6 +4373,9 @@ begin
   bo := case when c.a = v.id then c.borrado_a else c.borrado_b end;
   esc := case when c.a = v.id then c.escribe_b else c.escribe_a end;
   select max(id) into mx from public.chat_mensajes where conv = c.id;
+  update public.conversaciones set nol_a = case when a = v.id then false else nol_a end,
+                                   nol_b = case when b = v.id then false else nol_b end
+   where id = c.id and ((a = v.id and nol_a) or (b = v.id and nol_b));
   if mx is not null then
     update public.conversaciones set leido_a = greatest(leido_a, case when a = v.id then mx else 0 end),
                                      leido_b = greatest(leido_b, case when b = v.id then mx else 0 end)
@@ -4473,7 +4484,8 @@ begin
          leido_a = case when a = v.id then n else leido_a end,
          leido_b = case when b = v.id then n else leido_b end,
          escribe_a = case when a = v.id then null else escribe_a end,
-         escribe_b = case when b = v.id then null else escribe_b end
+         escribe_b = case when b = v.id then null else escribe_b end,
+         archivada_a = false, archivada_b = false
    where id = c.id;
   -- se conservan los últimos 1000 mensajes de cada conversación
   delete from public.chat_mensajes where id in (select id from public.chat_mensajes where conv = c.id order by id desc offset 1000);
@@ -4523,7 +4535,9 @@ begin
 end $$;
 
 -- Silenciar (no cuenta en el contador) y fijar arriba (máximo 5). Null = no cambiar.
-create or replace function public.chat_ajustar(p_token text, p_conv uuid, p_silenciar boolean default null, p_fijar boolean default null)
+drop function if exists public.chat_ajustar(text, uuid, boolean, boolean, boolean, boolean);
+create or replace function public.chat_ajustar(p_token text, p_conv uuid, p_silenciar boolean default null, p_fijar boolean default null,
+                                               p_archivar boolean default null, p_no_leido boolean default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.usuarios; c public.conversaciones;
 begin
@@ -4535,11 +4549,16 @@ begin
     if (select count(*) from public.conversaciones x where (x.a = v.id and x.fijada_a) or (x.b = v.id and x.fijada_b)) >= 5 then
       return jsonb_build_object('ok', false, 'error', 'limite_fijadas'); end if;
   end if;
+  -- archivar la saca de las fijadas; fijar una archivada la devuelve a la lista
   update public.conversaciones set
     silenciada_a = case when a = v.id and p_silenciar is not null then p_silenciar else silenciada_a end,
     silenciada_b = case when b = v.id and p_silenciar is not null then p_silenciar else silenciada_b end,
-    fijada_a = case when a = v.id and p_fijar is not null then p_fijar else fijada_a end,
-    fijada_b = case when b = v.id and p_fijar is not null then p_fijar else fijada_b end
+    fijada_a = case when a = v.id then (case when p_archivar is true then false when p_fijar is not null then p_fijar else fijada_a end) else fijada_a end,
+    fijada_b = case when b = v.id then (case when p_archivar is true then false when p_fijar is not null then p_fijar else fijada_b end) else fijada_b end,
+    archivada_a = case when a = v.id then (case when p_fijar is true then false when p_archivar is not null then p_archivar else archivada_a end) else archivada_a end,
+    archivada_b = case when b = v.id then (case when p_fijar is true then false when p_archivar is not null then p_archivar else archivada_b end) else archivada_b end,
+    nol_a = case when a = v.id and p_no_leido is not null then p_no_leido else nol_a end,
+    nol_b = case when b = v.id and p_no_leido is not null then p_no_leido else nol_b end
    where id = c.id;
   return jsonb_build_object('ok', true);
 end $$;
@@ -4758,14 +4777,14 @@ revoke all on function privado.puede_escribir(uuid, uuid), privado.chat_no_leido
 revoke all on function public.guardar_visibilidad_mensajes(text, text[]), public.chat_no_leidos(text), public.chat_conversaciones(text),
   public.chat_avatares(text, uuid[]), public.chat_buscar(text, text), public.chat_mensajes(text, uuid, bigint), public.chat_antes(text, uuid, bigint),
   public.chat_buscar_en(text, uuid, text), public.chat_escribiendo(text, uuid), public.chat_enviar(text, uuid, text, bigint, boolean),
-  public.chat_editar(text, bigint, text), public.chat_reaccionar(text, bigint, text), public.chat_ajustar(text, uuid, boolean, boolean),
+  public.chat_editar(text, bigint, text), public.chat_reaccionar(text, bigint, text), public.chat_ajustar(text, uuid, boolean, boolean, boolean, boolean),
   public.chat_borrar(text, bigint), public.chat_ocultar(text, uuid), public.chat_amigos(text), public.chat_usuario(text, uuid),
   public.chat_mod_conversaciones(text), public.chat_mod_mensajes(text, uuid), public.chat_fijar(text, bigint, boolean), public.chat_ocultar_mensajes(text, bigint[]),
   public.chat_borrar_varios(text, bigint[]), public.chat_reportar(text, bigint, text, text), public.chat_mod_reportes(text), public.chat_mod_resolver(text, bigint, boolean) from public, anon, authenticated;
 grant execute on function public.guardar_visibilidad_mensajes(text, text[]), public.chat_no_leidos(text), public.chat_conversaciones(text),
   public.chat_avatares(text, uuid[]), public.chat_buscar(text, text), public.chat_mensajes(text, uuid, bigint), public.chat_antes(text, uuid, bigint),
   public.chat_buscar_en(text, uuid, text), public.chat_escribiendo(text, uuid), public.chat_enviar(text, uuid, text, bigint, boolean),
-  public.chat_editar(text, bigint, text), public.chat_reaccionar(text, bigint, text), public.chat_ajustar(text, uuid, boolean, boolean),
+  public.chat_editar(text, bigint, text), public.chat_reaccionar(text, bigint, text), public.chat_ajustar(text, uuid, boolean, boolean, boolean, boolean),
   public.chat_borrar(text, bigint), public.chat_ocultar(text, uuid), public.chat_amigos(text), public.chat_usuario(text, uuid),
   public.chat_mod_conversaciones(text), public.chat_mod_mensajes(text, uuid), public.chat_fijar(text, bigint, boolean), public.chat_ocultar_mensajes(text, bigint[]),
   public.chat_borrar_varios(text, bigint[]), public.chat_reportar(text, bigint, text, text), public.chat_mod_reportes(text), public.chat_mod_resolver(text, bigint, boolean) to anon, authenticated;

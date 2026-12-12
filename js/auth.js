@@ -955,7 +955,7 @@
     chatModResolver: function (id, borrar) { return conSesion("chat_mod_resolver", { p_id: id, p_borrar: !!borrar }); },
     chatEditar: function (id, texto) { return conSesion("chat_editar", { p_id: id, p_texto: texto }); },
     chatReaccionar: function (id, emoji) { return conSesion("chat_reaccionar", { p_id: id, p_emoji: emoji }); },
-    chatAjustar: function (conv, silenciar, fijar) { return conSesion("chat_ajustar", { p_conv: conv, p_silenciar: silenciar, p_fijar: fijar }); },
+    chatAjustar: function (conv, silenciar, fijar, archivar, noLeido) { return conSesion("chat_ajustar", { p_conv: conv, p_silenciar: silenciar, p_fijar: fijar, p_archivar: archivar === undefined ? null : archivar, p_no_leido: noLeido === undefined ? null : noLeido }); },
     chatEscribiendo: function (conv) { return conSesion("chat_escribiendo", { p_conv: conv }); },
     chatAntes: function (conv, antes) { return conSesion("chat_antes", { p_conv: conv, p_antes: antes }); },
     chatBuscarEn: function (conv, q) { return conSesion("chat_buscar_en", { p_conv: conv, p_q: q }); },
