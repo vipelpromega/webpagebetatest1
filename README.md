@@ -201,6 +201,7 @@ Categoría nueva en la barra lateral (`comunicacion.html`). Solo cuentas: los in
 - **Marcar como no leída / leída** y **Archivar** (clic derecho o ⋯ en la conversación). Lo no leído se marca con un punto y cuenta 1 en el contador; las archivadas salen de la lista, quedan bajo «Archivadas (n)» y vuelven solas si te escriben (o al fijarlas).
 - **Emojis**: botón junto a la caja de texto con un selector (se inserta donde está el cursor; Esc lo cierra, flechas para moverse).
 - El chat ocupa todo el alto disponible de la ventana.
+- **Aviso de mensaje nuevo**: en cualquier otra página aparece una notificación abajo a la derecha (quién y el texto) que lleva a Comunicación; no sale para conversaciones silenciadas o archivadas. Seleccionar usa casillas, sin movimientos bruscos.
 - **Reportar**: motivo (spam, acoso, inapropiado, otro) y detalle opcional; la otra persona no se entera. Los fundadores tienen la pestaña **Reportes** (con contador de pendientes): ver conversación, resolver, o borrar el mensaje y resolver.
 - **Eliminar conversación**: clic derecho (o el botón de tres puntos) → solo desaparece para ti; la otra persona la conserva y reaparece, con los mensajes nuevos, si te escribe.
 - **Botón «Enviar mensaje» en el perfil**: solo aparece si su ajuste «¿Quién te puede enviar mensajes?» te lo permite (nunca para invitados ni en tu propio perfil).

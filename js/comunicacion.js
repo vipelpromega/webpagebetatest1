@@ -443,7 +443,7 @@
   }
 
   function pintarMsgs(abajo) {
-    var cerca = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80;
+    var cerca = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80, ant = msgsEl.scrollTop;
     msgsEl.textContent = "";
     var dia = "", ultimoMio = 0, mod = !!(activa && activa.mod);
     msgs.forEach(function (m) { if (esMio(m)) ultimoMio = m.id; });
@@ -483,6 +483,11 @@
         e.preventDefault(); var r = bur.getBoundingClientRect(); abrirMenuMsg({ clientX: r.left + 20, clientY: r.bottom }, m);
       });
       fila.appendChild(bur);
+      var cas = el("span", "chat-check"); cas.setAttribute("role", "checkbox"); cas.tabIndex = 0;
+      cas.setAttribute("aria-checked", String(!!sel[m.id])); cas.setAttribute("aria-label", tr("Seleccionar") + ": " + m.texto.slice(0, 40));
+      cas.appendChild(svg("M5 12.5l4.5 4.5L19 7.5"));
+      cas.addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(m); } });
+      fila.insertBefore(cas, fila.firstChild);
       fila.addEventListener("click", function () { if (modoSel) toggleSel(m); });
       if (m.rx && m.rx.length) {
         var rxs = el("div", "chat-rxs");
@@ -505,7 +510,7 @@
       fila.appendChild(pie);
       msgsEl.appendChild(fila);
     });
-    if (abajo || cerca) msgsEl.scrollTop = msgsEl.scrollHeight;
+    if (abajo || cerca) msgsEl.scrollTop = msgsEl.scrollHeight; else msgsEl.scrollTop = ant;
   }
 
   // ---------- Menú del mensaje ----------
@@ -610,7 +615,13 @@
     raiz.classList.remove("seleccion"); selBar.hidden = true; form.hidden = !!(activa && activa.mod);
     if (activa) pintarMsgs(false);
   }
-  function toggleSel(m) { if (sel[m.id]) delete sel[m.id]; else sel[m.id] = true; pintarMsgs(false); }
+  function toggleSel(m) {
+    if (sel[m.id]) delete sel[m.id]; else sel[m.id] = true;
+    if (!Object.keys(sel).length) { salirSel(); return; }
+    var f = msgsEl.querySelector('.chat-m[data-id="' + m.id + '"]');
+    if (f) { f.classList.toggle("sel", !!sel[m.id]); var c = f.querySelector(".chat-check"); if (c) c.setAttribute("aria-checked", String(!!sel[m.id])); }
+    actualizarSel();
+  }
   $("chat-sel-x").addEventListener("click", salirSel);
   $("chat-sel-copiar").addEventListener("click", function () { var l = seleccionados(); if (l.length) { copiar(l); salirSel(); } });
   $("chat-sel-reenviar").addEventListener("click", function () { var l = seleccionados(); if (l.length) abrirReenviar(l); });

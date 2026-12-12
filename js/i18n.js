@@ -418,6 +418,8 @@
 
   Object.assign(EN, {"Borrador": "Draft", "Marcar como leída": "Mark as read", "Marcar como no leída": "Mark as unread", "Marcada como no leída": "Marked as unread", "Archivar": "Archive", "Desarchivar": "Unarchive", "Archivadas": "Archived", "Emojis": "Emojis", "Caras": "Faces", "Gestos": "Gestures", "Corazones": "Hearts", "Objetos y más": "Objects and more"});
 
+  Object.assign(EN, {"Mensajes nuevos": "New messages"});
+
   function traducirTodo() {
     if (lang !== "en") return;
     var t = tr(document.title);

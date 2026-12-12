@@ -51,8 +51,9 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
 
 .chat-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; outline: 0; }
 .chat-dia { align-self: center; margin: 10px 0 6px; padding: 2px 10px; font-size: 11.5px; color: var(--muted); background: var(--control); border-radius: 10px; }
-.chat-m { position: relative; max-width: min(75%, 560px); display: flex; flex-direction: column; gap: 2px; align-self: flex-start; }
-.chat-m.mio { align-self: flex-end; align-items: flex-end; }
+.chat-m { position: relative; max-width: 100%; display: flex; flex-direction: column; gap: 2px; align-self: stretch; align-items: flex-start; border-radius: 10px; }
+.chat-m > :not(.chat-check) { max-width: min(75%, 560px); }
+.chat-m.mio { align-items: flex-end; }
 .chat-burbuja { padding: 7px 11px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel-2); border-radius: 12px 12px 12px 3px; }
 .chat-m.mio .chat-burbuja { background: var(--accent-bg); color: var(--on-accent); border-radius: 12px 12px 3px 12px; }
 .chat-m-pie { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--faint); }
@@ -75,7 +76,7 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
   .chat.abierto .chat-lateral { display: none; }
   .chat.abierto .chat-panel { display: flex; }
   .chat .chat-volver { display: grid; }
-  .chat-m { max-width: 88%; }
+  .chat-m > :not(.chat-check) { max-width: 88%; }
 }
 @media (prefers-reduced-motion: reduce) { .chat-item, .chat-tab { transition: none; } }
 
@@ -177,12 +178,20 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
 .chat-fijado-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-fijado-n { font-size: 11px; color: var(--muted); }
 /* Seleccionar */
-.chat-sel { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--border); background: var(--panel-2); }
+.chat-sel { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 59px; padding: 0 12px; border-top: 1px solid var(--border); background: var(--panel-2); }
 .chat-sel[hidden] { display: none; }
 .chat-sel-n { flex: 1; font-size: 14px; }
 .chat.seleccion .chat-m * { pointer-events: none; }
 .chat.seleccion .chat-m { cursor: pointer; }
-.chat-m.sel .chat-burbuja { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat.seleccion .chat-msgs { padding-left: 40px; }
+.chat.seleccion .chat-m.sel { background: rgba(0, 120, 212, .10); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.chat-check { display: none; position: absolute; left: -28px; top: 50%; width: 20px; height: 20px; margin-top: -10px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 50%; place-items: center; transition: background-color .12s, border-color .12s; }
+.chat-check svg { width: 12px; height: 12px; fill: none; stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .12s; }
+.chat.seleccion .chat-check { display: grid; pointer-events: auto; }
+.chat.seleccion .chat-m .chat-check { pointer-events: none; }
+.chat-m.sel .chat-check { background: var(--accent-bg); border-color: var(--accent-bg); }
+.chat-m.sel .chat-check svg { opacity: 1; }
+.chat-check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Aviso */
 .chat-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1400; max-width: 90vw; padding: 9px 16px; font-size: 14px; color: var(--text); background: var(--flyout); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-dialog, 0 8px 28px rgba(0, 0, 0, .35)); }
 .chat-toast[hidden] { display: none; }
@@ -218,3 +227,5 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
 .chat-archivo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chat-archivo-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .chat-archivo-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
+
+.chat-sel-acc { display: flex; flex-direction: row; align-items: center; gap: 4px; }
