@@ -38,6 +38,7 @@
     persistirBorr();
   }
   var fijados = [], fijadoIdx = 0, modoSel = false, sel = {};
+  var rendidos = null;           // ids ya dibujados (solo los nuevos se animan)
   var activa = null;             // { id|null, otro:{id,nombre,usuario,av}, puede, mod, a, b }
   var msgs = [], visto = 0, huellaChat = "";
   var avCache = {};              // id -> { av, avatar }
@@ -73,7 +74,11 @@
   function conPunto(av, u) { var w = el("span", "chat-av"); w.appendChild(av); if (u && u.estado === "online") w.classList.add("en-linea"); return w; }
 
   // ---------- Fechas ----------
-  function horaCorta(iso) { var d = new Date(iso); return isNaN(d) ? "" : pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function horaCorta(iso) {
+    var d = new Date(iso); if (isNaN(d)) return "";
+    var h = d.getHours(), pm = h >= 12; h = h % 12 || 12;
+    return h + ":" + pad(d.getMinutes()) + " " + tr(pm ? "p.m." : "a.m.");
+  }
   function claveDia(d) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
   function etiquetaDia(iso) {
     var d = new Date(iso), h = new Date(), ay = new Date(Date.now() - 864e5);
@@ -194,7 +199,7 @@
       // Eliminar la conversación: clic derecho o el botón de los tres puntos (también con teclado y en el móvil)
       var mas = el("button", "chat-item-mas"); mas.type = "button"; mas.setAttribute("aria-label", tr("Opciones de la conversación"));
       var pts = document.createElementNS(SVG, "svg"); pts.setAttribute("viewBox", "0 0 24 24"); pts.setAttribute("aria-hidden", "true");
-      [6, 12, 18].forEach(function (y) { var ci = document.createElementNS(SVG, "circle"); ci.setAttribute("cx", "12"); ci.setAttribute("cy", String(y)); ci.setAttribute("r", "1.8"); pts.appendChild(ci); });
+      [6, 12, 18].forEach(function (x) { var ci = document.createElementNS(SVG, "circle"); ci.setAttribute("cx", String(x)); ci.setAttribute("cy", "12"); ci.setAttribute("r", "1.8"); pts.appendChild(ci); });
       mas.appendChild(pts);
       mas.addEventListener("click", function (e) { e.stopPropagation(); var r = mas.getBoundingClientRect(); abrirMenu({ clientX: r.left, clientY: r.bottom + 4 }, c); });
       li.appendChild(mas);
@@ -334,7 +339,7 @@
     } else {
       activa = { id: c.id, otro: c.otro, puede: c.puede !== false, mod: false };
     }
-    msgs = []; visto = 0; huellaChat = ""; hayMas = false; cancelarCita(); cerrarBusqueda();
+    msgs = []; visto = 0; huellaChat = ""; hayMas = false; rendidos = null; cancelarCita(); cerrarBusqueda();
     fijados = []; fijadoIdx = 0; if (modoSel) salirSel();
     txt.value = !activa.mod && activa.otro && borr[activa.otro.id] ? borr[activa.otro.id] : ""; autoAlto();
     mostrarChat();
@@ -445,8 +450,8 @@
   function pintarMsgs(abajo) {
     var cerca = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 80, ant = msgsEl.scrollTop;
     msgsEl.textContent = "";
-    var dia = "", ultimoMio = 0, mod = !!(activa && activa.mod);
-    msgs.forEach(function (m) { if (esMio(m)) ultimoMio = m.id; });
+    var dia = "", mod = !!(activa && activa.mod), primero = !rendidos;
+    if (!rendidos) rendidos = {};
     // lo seleccionado que ya no existe (lo borraron) sale de la selección
     var hay = {}; msgs.forEach(function (m) { hay[m.id] = true; });
     Object.keys(sel).forEach(function (k) { if (!hay[k]) delete sel[k]; });
@@ -461,7 +466,7 @@
       var d = new Date(m.creado), k = isNaN(d) ? "" : claveDia(d);
       if (k !== dia) { dia = k; msgsEl.appendChild(el("div", "chat-dia", etiquetaDia(m.creado))); }
       var mio = esMio(m);
-      var fila = el("div", "chat-m" + (mio ? " mio" : "") + (sel[m.id] ? " sel" : "")); fila.setAttribute("data-id", String(m.id));
+      var fila = el("div", "chat-m" + (mio ? " mio" : "") + (sel[m.id] ? " sel" : "") + (!primero && !rendidos[m.id] ? " nuevo" : "")); rendidos[m.id] = true; fila.setAttribute("data-id", String(m.id));
       if (m.re) {
         var rv = el("div", "chat-reenv"); rv.appendChild(svg("M14 8l6 5-6 5v-3.5c-5 0-8 1.5-10 5.5 .5-6 3.5-10 10-10.5z")); rv.appendChild(el("span", "", tr("Reenviado")));
         fila.appendChild(rv);
@@ -506,11 +511,20 @@
       if (esFijado(m.id)) { var pin = svg("M9 4h6l-1 5 3 3v2H7v-2l3-3z|M12 14v6"); pin.setAttribute("class", "chat-m-pin"); pin.setAttribute("aria-label", tr("Fijado")); pie.appendChild(pin); }
       pie.appendChild(el("span", "", horaCorta(m.creado)));
       if (m.ed) pie.appendChild(el("span", "chat-m-ed", tr("editado")));
-      if (mio && m.id === ultimoMio && !m.pendiente && m.id <= visto) pie.appendChild(el("span", "", tr("Visto")));
+      if (mio && !m.pendiente) {
+        var vis = m.id <= visto, tk = svg(vis ? "M2 13l4 4 9-10|M11 16l1.5 1.5L22 7" : "M5 13l4 4 10-11");
+        tk.setAttribute("class", "chat-ticks" + (vis ? " visto" : "")); tk.removeAttribute("aria-hidden"); tk.setAttribute("role", "img"); tk.setAttribute("aria-label", tr(vis ? "Visto" : "Enviado"));
+        pie.appendChild(tk);
+      }
       fila.appendChild(pie);
       msgsEl.appendChild(fila);
     });
-    if (abajo || cerca) msgsEl.scrollTop = msgsEl.scrollHeight; else msgsEl.scrollTop = ant;
+    msgsEl.scrollTop = ant;
+    if (abajo) msgsEl.scrollTop = msgsEl.scrollHeight;
+    else if (cerca) {
+      var quieta = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (msgsEl.scrollTo && !quieta) msgsEl.scrollTo({ top: msgsEl.scrollHeight, behavior: "smooth" }); else msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
   }
 
   // ---------- Menú del mensaje ----------

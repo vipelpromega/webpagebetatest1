@@ -1,6 +1,6 @@
 /* Comunicación: mensajes privados */
 body.chat-ancho { --content-w: 1200px; }
-.chat { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 12px; height: calc(100vh - 144px); height: calc(100dvh - 144px); min-height: 420px; }
+.chat { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 12px; height: calc(100vh - 50px); height: calc(100dvh - 50px); min-height: 420px; }
 .chat-lateral, .chat-panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius, 8px); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .chat-lateral { padding: 10px; gap: 8px; }
 
@@ -71,7 +71,7 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
 .chat-error:empty { display: none; }
 
 @media (max-width: 760px) {
-  .chat { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 128px); height: calc(100dvh - 128px); }
+  .chat { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 46px); height: calc(100dvh - 46px); }
   .chat .chat-panel { display: none; }
   .chat.abierto .chat-lateral { display: none; }
   .chat.abierto .chat-panel { display: flex; }
@@ -229,3 +229,28 @@ a.chat-cab-nombre:hover { text-decoration: underline; }
 .chat-archivo-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
 
 .chat-sel-acc { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+
+/* Palomitas, hora y puntos */
+.chat-ticks { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--faint); }
+.chat-ticks.visto { color: var(--accent); }
+.chat-convs li:hover .chat-item-hora, .chat-convs li:focus-within .chat-item-hora { opacity: 0; }
+.chat-item-hora { white-space: nowrap; transition: opacity .15s; }
+.chat-item-mas { width: 30px; height: 24px; top: 8px; right: 8px; }
+@media (hover: none) { .chat-convs li .chat-item-hora { opacity: 1; } .chat-item-mas { top: auto; bottom: 8px; } }
+/* Movimientos suaves */
+@keyframes chat-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chat-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes chat-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
+.chat-m.nuevo { animation: chat-entra .22s ease-out both; }
+.chat-abierto:not([hidden]), .chat-ph:not([hidden]) { animation: chat-aparece .2s ease-out both; }
+.chat-fijado:not([hidden]), .chat-sel:not([hidden]), .chat-cita:not([hidden]), .chat-mod-aviso:not([hidden]) { animation: chat-aparece .18s ease-out both; }
+.chat-picker:not([hidden]) { animation: chat-pop .14s ease-out both; transform-origin: bottom left; }
+.chat-toast:not([hidden]) { animation: chat-pop .18s ease-out both; }
+.chat-msgs { transition: padding-left .18s ease; }
+.chat-m { transition: background-color .15s; }
+.chat-check { transition: background-color .15s, border-color .15s, opacity .15s; }
+.chat-rx, .chat-anteriores, .chat-archivo-btn { transition: background-color .15s, border-color .15s; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-m.nuevo, .chat-abierto, .chat-ph, .chat-fijado, .chat-sel, .chat-cita, .chat-picker, .chat-toast { animation: none !important; }
+  .chat-msgs, .chat-m, .chat-check { transition: none; }
+}
