@@ -374,10 +374,3 @@ a.subnotif:hover { background: var(--subtle-hover); }
 }
 .side-badge[hidden] { display: none; }
 .sb-open .side-badge { left: auto; right: 10px; top: 50%; transform: translateY(-50%); }
-
-/* Aviso emergente de mensaje nuevo */
-.chat-notif { position: fixed; right: 16px; bottom: 16px; z-index: 1500; display: flex; flex-direction: column; gap: 2px; width: min(320px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 14px; color: var(--text); text-decoration: none; background: var(--flyout); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
-.chat-notif[hidden] { display: none; }
-.chat-notif strong { font-size: 14px; }
-.chat-notif span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-notif:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
