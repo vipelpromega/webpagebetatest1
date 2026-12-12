@@ -28,7 +28,7 @@
       if (!nuevos.length) return;
       var c = nuevos[0];
       function mostrar(avatar) {
-        A.toast({ nombre: c.otro.nombre, usuario: c.otro.usuario, avatar: avatar, texto: (nuevos.length > 1 ? "(+" + (nuevos.length - 1) + ") " : "") + (c.texto || ""), href: "comunicacion.html", ms: 5000 });
+        A.toast({ nombre: c.otro.nombre, usuario: c.otro.usuario, avatar: avatar, texto: (nuevos.length > 1 ? "(+" + (nuevos.length - 1) + ") " : "") + (c.texto || ""), href: "comunicacion.html?con=" + encodeURIComponent(c.otro.id), ms: 5000 });
       }
       if (!c.otro.av) { mostrar(null); return; }
       A.chatAvatares([c.otro.id]).then(function (a) {
